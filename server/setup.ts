@@ -161,7 +161,7 @@ export function checkoutThenStack(): void {
     .catch((e) => log(`stack: ${(e instanceof Error ? e.message : String(e)).split('\n')[0]}`));
 }
 
-const ROLES: ColumnRole[] = ['pickup', 'inProgress', 'needsHelp', 'codeReview', 'approved', 'qa', 'done'];
+const ROLES: ColumnRole[] = ['pickup', 'inProgress', 'needsHelp', 'codeReview', 'qa', 'done'];
 
 /** Fills in the ids of columns the wizard asked Sloth to create, creating them on the board first. */
 async function withColumns(body: unknown): Promise<unknown> {

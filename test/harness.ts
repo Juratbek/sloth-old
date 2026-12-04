@@ -24,7 +24,6 @@ export const COLUMNS = {
   inProgress: { id: 'opt-wip', name: 'In Progress' },
   needsHelp: { id: 'opt-help', name: 'Sloth needs help' },
   codeReview: { id: 'opt-review', name: 'Code Review' },
-  approved: { id: 'opt-approved', name: 'Approved' },
   /** Opt-in, and not opted into here: a test that wants the QA sweep configures its column itself. */
   qa: { id: '', name: '' },
   done: { id: 'opt-done', name: 'Done' },

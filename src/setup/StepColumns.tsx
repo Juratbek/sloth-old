@@ -24,7 +24,6 @@ export default function StepColumns({
     inProgress: draft.inProgress,
     needsHelp: draft.needsHelp,
     codeReview: draft.codeReview,
-    approved: draft.approved,
     qa: draft.qa,
     done: draft.done,
   });
@@ -88,7 +87,6 @@ export default function StepColumns({
               inProgress: value('inProgress'),
               needsHelp: value('needsHelp'),
               codeReview: value('codeReview'),
-              approved: value('approved'),
               qa: value('qa'),
               done: value('done'),
               helpLogins: helpLogins.split(/[\s,]+/).map((l) => l.replace(/^@/, '')).filter(Boolean),

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cfg } from '../server/config';
 import { nowSec, setDry } from '../server/runner/log';
-import { handover, park, pickup, reap, retryStranded, reviews, stop } from '../server/runner/triggers';
+import { park, pickup, reap, retryStranded, reviews, stop } from '../server/runner/triggers';
 import { exitsOf } from '../server/runner/exits';
 import { qaVerdicts } from '../server/runner/qa';
 import { sampleMachine, setReaders } from '../server/runner/machine';
@@ -302,28 +302,29 @@ describe('reviews (trigger 4)', () => {
     expect(readLog().join('\n')).toMatch(/review PR #10 waits for its checks/);
     expect(readLog().join('\n')).toMatch(/review PR #12: its checks fail, and it is not Sloth's branch to fix/);
   });
-  it('sends an Approved card whose head moved after the pass back to Code Review, label gone, and reviews it', async () => {
+  it('never touches a card outside Code Review — in Done or in a column people run by hand — whatever is on its branch', async () => {
+    // A card a person dragged to Approved or Done with a head Sloth never reviewed used to be taken back
+    // to Code Review, reviewed and moved again. Those columns are people's: nothing is read off the card,
+    // no label changes, nothing moves and no review starts.
     fs.mkdirSync(statePath('approved'), { recursive: true });
     fs.writeFileSync(statePath('approved', '10-old'), '');
-    onGh(/project item-add/, 'ITEM');
-    wired({ 1: [{ pr: 10, sha: 'new', head: 'x' }] });
-    const board = [card(1, 'Approved', { labels: ['Fable: approved'] })];
-    await reviews(board);
-    expect(called(/issue edit 1 .*--remove-label Fable: approved/)).toHaveLength(1);
-    expect(called(/item-edit .*opt-review/)).toHaveLength(1);
-    expect(launches()).toEqual(['/sloth:review 10 final']);
-    expect(readLog().join('\n')).toMatch(/#1 back to Code Review: PR #10 head new has not been reviewed/);
-    resetSpawn();
-    await reviews(board);
+    wired({
+      1: [{ pr: 10, sha: 'new', head: 'x' }],
+      2: [{ pr: 11, sha: 'bbb', head: 'sloth/issue-2-x' }],
+      3: [{ pr: 12, sha: 'ccc', head: 'y', verdict: 'failed' }],
+    });
+    await reviews([card(1, 'Approved', { labels: ['Fable: approved'] }), card(2, 'Done', { labels: ['Fable: approved'] }), card(3, 'Done')]);
     expect(launches()).toEqual([]);
+    expect(called(/graphql|item-add|item-edit|issue edit/)).toHaveLength(0);
+    expect(readLog().join('\n')).not.toMatch(/back to Code Review/);
   });
-  it('leaves an Approved card alone when its head passed, and when a session is already on the issue', async () => {
-    fs.mkdirSync(statePath('approved'), { recursive: true });
-    fs.writeFileSync(statePath('approved', '10-aaa'), '');
-    makeSession('issue', 2, { pid: alivePid() });
-    wired({ 1: [{ pr: 10, sha: 'aaa', head: 'x' }], 2: [{ pr: 11, sha: 'bbb', head: 'sloth/issue-2-x' }] });
-    await reviews([card(1, 'Approved', { labels: ['Fable: approved'] }), card(2, 'Approved', { labels: ['Fable: approved'] })]);
+  it('reviews a card a person put back in Code Review, and only then', async () => {
+    wired({ 1: [{ pr: 10, sha: 'new', head: 'x' }] });
+    await reviews([card(1, 'Done', { labels: ['Fable: approved'] })]);
     expect(launches()).toEqual([]);
+    await reviews([card(1, 'Code Review', { labels: ['Fable: approved'] })]);
+    expect(launches()).toEqual(['/sloth:review 10 final']);
+    // The label is the review's to set by its verdict; the server moves and unlabels nothing ahead of it.
     expect(called(/item-edit|issue edit/)).toHaveLength(0);
   });
   it('counts the reviews of one head that died without a verdict, and gives the head up after maxRetries', async () => {
@@ -387,22 +388,22 @@ describe('reviews (trigger 4)', () => {
       5: [{ pr: 14, sha: 'eee', head: 'v', verdict: 'failed' }],
     });
     // 1: rejected, overwritten back to Code Review — the race — goes to In Progress; 2: passed but never
-    // moved — goes on to Approved with the label; 3: a session is on it, which moves the card itself; 4: no
-    // verdict on the head, nothing to say; 5: an Approved card is the verdict's own doing, left alone.
-    const board = [card(1, 'Code Review'), card(2, 'Code Review'), card(3, 'Code Review'), card(4, 'Code Review'), card(5, 'Approved', { labels: ['Fable: approved'] })];
+    // moved — goes on to Done with the label; 3: a session is on it, which moves the card itself; 4: no
+    // verdict on the head, nothing to say; 5: a card in Done is a person's now, whatever its verdict says.
+    const board = [card(1, 'Code Review'), card(2, 'Code Review'), card(3, 'Code Review'), card(4, 'Code Review'), card(5, 'Done', { labels: ['Fable: approved'] })];
     await reviews(board);
     expect(launches()).toEqual([]);
-    expect(called(/item-edit/).map((c) => c.line.match(/--single-select-option-id (\S+)/)![1])).toEqual(['opt-wip', 'opt-approved']);
+    expect(called(/item-edit/).map((c) => c.line.match(/--single-select-option-id (\S+)/)![1])).toEqual(['opt-wip', 'opt-done']);
     expect(called(/issue edit 2 .*--add-label Fable: approved/)).toHaveLength(1);
     expect(called(/issue edit 1 /)).toHaveLength(0);
     expect(readLog().join('\n')).toMatch(/#1 to In Progress: the review of PR #10 head aaa failed, and the card was left in Code Review/);
-    expect(readLog().join('\n')).toMatch(/#2 to Approved: the review of PR #11 head bbb passed, and the card was left in Code Review/);
+    expect(readLog().join('\n')).toMatch(/#2 to Done: the review of PR #11 head bbb passed, and the card was left in Code Review/);
   });
-  it('heals nothing in a dry run beyond the log, and leaves a passed card in Code Review without an Approved column', async () => {
+  it('heals nothing in a dry run beyond the log, and leaves a passed card in Code Review without a Done column', async () => {
     fs.mkdirSync(statePath('approved'), { recursive: true });
     fs.writeFileSync(statePath('approved', '10-aaa'), '');
     wired({ 1: [{ pr: 10, sha: 'aaa', head: 'x', verdict: 'passed' }] });
-    configure({ statusField: { id: 'PVTSSF_1', columns: { ...COLUMNS, approved: { id: '', name: '' } } } });
+    configure({ statusField: { id: 'PVTSSF_1', columns: { ...COLUMNS, done: { id: '', name: '' } } } });
     await reviews([card(1, 'Code Review')]);
     expect(called(/item-edit|issue edit/)).toHaveLength(0);
     configure({});
@@ -411,7 +412,7 @@ describe('reviews (trigger 4)', () => {
     setDry(true);
     await reviews([card(1, 'Code Review')]);
     expect(called(/item-edit|issue edit/)).toHaveLength(0);
-    expect(readLog().at(-1)).toMatch(/dry-run: would move #1 to opt-approved/);
+    expect(readLog().at(-1)).toMatch(/dry-run: would move #1 to opt-done/);
   });
 
   it('waits for a conflicting head of its own to be resolved when resolveConflicts is on — not a human\'s, a skipped card\'s, or one already tried', async () => {
@@ -435,74 +436,21 @@ describe('reviews (trigger 4)', () => {
     expect(launches()).toEqual(['/sloth:review 10 final']);
   });
 
-  it('still reviews Code Review without an Approved column', async () => {
-    configure({ statusField: { id: 'PVTSSF_1', columns: { ...COLUMNS, approved: { id: '', name: '' } } } });
+  it('still reviews Code Review without a Done column, and tells the session where a pass goes when there is one', async () => {
+    configure({ statusField: { id: 'PVTSSF_1', columns: { ...COLUMNS, done: { id: '', name: '' } } } });
     wired({ 1: [{ pr: 10, sha: 'aaa', head: 'x' }] });
     await reviews([card(1, 'Code Review'), card(2, 'Approved')]);
     expect(launches()).toEqual(['/sloth:review 10 final']);
-    expect(spawned[0].options.env.SLOTH_COL_APPROVED_ID).toBe('');
-  });
-});
-
-describe('handover (trigger 5)', () => {
-  const passed = (pr: number, sha: string) => {
-    fs.mkdirSync(statePath('approved'), { recursive: true });
-    fs.writeFileSync(statePath('approved', `${pr}-${sha}`), '');
-  };
-  const preview = (issue: number, url?: string) =>
-    makeSession('issue', issue, { 'preview-state.json': { issue, key: 'k3y', startedAt: 0, expiresAt: 0, ...(url ? { url } : {}) } });
-
-  it('tells the issue once per passed head that it is ready to test, with the preview link', async () => {
-    passed(10, 'aaa');
-    preview(1, 'https://p.example');
-    wired({ 1: [{ pr: 10, sha: 'aaa', head: 'sloth/issue-1-x' }] });
-    const board = [card(1, 'Approved', { labels: ['Fable: approved'] })];
-    await handover(board);
-    const [c] = called(/issue comment 1 /);
-    expect(c.line).toMatch(/PR #10 passed the review — the card is in \*\*Approved\*\*, ready for a human to test/);
-    expect(c.line).toContain('Test it here: https://p.example/?sloth_key=k3y');
-    expect(exists(statePath('handed', '10-aaa'))).toBe(true);
-    await handover(board);
-    expect(called(/issue comment/)).toHaveLength(1);
-  });
-  it('points at the PR when there is no preview, and at a link that has not been printed yet only later', async () => {
-    passed(11, 'bbb');
-    passed(12, 'ccc');
-    preview(2);
-    wired({ 2: [{ pr: 11, sha: 'bbb', head: 'sloth/issue-2-x' }], 3: [{ pr: 12, sha: 'ccc', head: 'feature/x' }] });
-    await handover([card(2, 'Approved', { labels: ['Fable: approved'] }), card(3, 'Approved', { labels: ['Fable: approved'] })]);
-    expect(called(/issue comment 2 [\s\S]*No preview for this one — check the PR out to test it: https:\/\/github.com\/acme\/widgets\/pull\/11/)).toHaveLength(1);
-    expect(called(/issue comment 3 [\s\S]*https:\/\/github.com\/acme\/widgets\/pull\/12/)).toHaveLength(1);
-  });
-  it('waits for the label, the pass marker of the current head and the review to end', async () => {
-    passed(10, 'old');
-    passed(13, 'ddd');
-    makeSession('approved', 13, { pid: alivePid() });
-    wired({ 1: [{ pr: 10, sha: 'new', head: 'x' }], 4: [{ pr: 13, sha: 'ddd', head: 'y' }], 5: [{ pr: 14, sha: 'eee', head: 'z' }] });
-    await handover([card(1, 'Approved', { labels: ['Fable: approved'] }), card(4, 'Approved', { labels: ['Fable: approved'] }), card(5, 'Approved')]);
-    expect(called(/issue comment/)).toHaveLength(0);
-    expect(fs.existsSync(statePath('handed'))).toBe(false);
-  });
-  it('leaves a Sloth: skip card alone — a human owns it and does not need telling', async () => {
-    passed(10, 'aaa');
-    wired({ 1: [{ pr: 10, sha: 'aaa', head: 'x' }] });
-    await handover([card(1, 'Approved', { labels: ['Fable: approved', 'Sloth: skip'] })]);
-    expect(called(/issue comment/)).toHaveLength(0);
-    expect(exists(statePath('handed', '10-aaa'))).toBe(false);
-  });
-  it('only logs in a dry run, and does nothing without an Approved column', async () => {
-    passed(10, 'aaa');
-    wired({ 1: [{ pr: 10, sha: 'aaa', head: 'x' }] });
-    setDry(true);
-    await handover([card(1, 'Approved', { labels: ['Fable: approved'] })]);
-    expect(called(/issue comment/)).toHaveLength(0);
-    expect(exists(statePath('handed', '10-aaa'))).toBe(false);
-    expect(readLog().at(-1)).toMatch(/dry-run: would tell #1 it is ready to test/);
-    setDry(false);
+    expect(spawned[0].options.env.SLOTH_COL_DONE_ID).toBe('');
+    // The Approved column is none of Sloth's: a session is not even told it exists as a role.
+    expect(spawned[0].options.env.SLOTH_COL_APPROVED_ID).toBeUndefined();
+    configure({});
     resetGh();
-    configure({ statusField: { id: 'PVTSSF_1', columns: { ...COLUMNS, approved: { id: '', name: '' } } } });
-    await handover([card(1, 'Approved', { labels: ['Fable: approved'] })]);
-    expect(called(/graphql/)).toHaveLength(0);
+    resetSpawn();
+    wired({ 1: [{ pr: 10, sha: 'bbb', head: 'x' }] });
+    await reviews([card(1, 'Code Review')]);
+    expect(spawned[0].options.env.SLOTH_COL_DONE_ID).toBe('opt-done');
+    expect(spawned[0].options.env.SLOTH_COL_DONE_NAME).toBe('Done');
   });
 });
 

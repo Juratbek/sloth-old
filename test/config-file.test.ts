@@ -54,8 +54,12 @@ describe('normalizeConfig', () => {
     expect(c.roles).toEqual({ admin: 'Alice', developers: ['bob'], testers: ['carol'] });
   });
   it('treats an optional column saved blank as absent', () => {
-    const c = normalizeConfig(baseConfig({ statusField: { id: 'f', columns: { ...COLUMNS, approved: { id: '', name: '' } } } }));
-    expect(c.statusField.columns.approved).toEqual({ id: '', name: '' });
+    const c = normalizeConfig(baseConfig({ statusField: { id: 'f', columns: { ...COLUMNS, done: { id: '', name: '' } } } }));
+    expect(c.statusField.columns.done).toEqual({ id: '', name: '' });
+  });
+  it('drops the Approved column an older config named — Sloth has no role for it any more', () => {
+    const c = normalizeConfig(baseConfig({ statusField: { id: 'f', columns: { ...COLUMNS, approved: { id: 'opt-approved', name: 'Approved' } } } }));
+    expect(Object.keys(c.statusField.columns).sort()).toEqual(['codeReview', 'done', 'inProgress', 'needsHelp', 'pickup', 'qa']);
     expect(() => normalizeConfig(baseConfig({ statusField: { id: 'f', columns: { pickup: { id: 'a', name: 'A' } } } }))).toThrow(/inProgress/);
   });
   it('rejects a model with spaces and a webhook that is not a URL', () => {

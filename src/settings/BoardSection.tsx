@@ -9,7 +9,7 @@ import { useProjectFields, useProjects } from '../setup/use-setup';
 import { Choose, Row } from './ui';
 import type { SectionProps } from './ui';
 
-const ROLES: ColumnRole[] = ['pickup', 'inProgress', 'needsHelp', 'codeReview', 'approved', 'qa', 'done'];
+const ROLES: ColumnRole[] = ['pickup', 'inProgress', 'needsHelp', 'codeReview', 'qa', 'done'];
 const BLANK = { id: '', name: '' };
 
 export default function BoardSection({ draft, patch }: SectionProps) {
@@ -35,7 +35,7 @@ export default function BoardSection({ draft, patch }: SectionProps) {
     if (!p || p.id === draft.project.id) return;
     patch({
       project: { provider: p.provider, id: p.id, number: p.number, owner: p.owner, title: p.title },
-      statusField: { id: '', columns: { pickup: BLANK, inProgress: BLANK, needsHelp: BLANK, codeReview: BLANK, approved: BLANK, qa: BLANK, done: BLANK } },
+      statusField: { id: '', columns: { pickup: BLANK, inProgress: BLANK, needsHelp: BLANK, codeReview: BLANK, qa: BLANK, done: BLANK } },
     });
   };
   const set = (role: ColumnRole, id: string) =>

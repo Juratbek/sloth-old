@@ -13,7 +13,7 @@ what the commit convention is, how designs are read — all of that comes from t
 | Path | What |
 |---|---|
 | `commands/implement.md` | `/sloth:implement <issue> [order]` — claim → refine with the author when the card cannot be built without guessing (`## Spec` in the body) → worktree → fix → verify → browser tester + screenshots → e2e tests per criterion (`e2e` on) → PR → reviewer loop → Code Review |
-| `commands/review.md` | `/sloth:review <pr> [feedback-only\|final]` — verdict block, inline comments, card back to In Progress; `final` (the server's review of every Code Review card) always posts the verdict on the PR, and a pass labels the issue `Fable: approved` and moves the card to Approved for a human to test |
+| `commands/review.md` | `/sloth:review <pr> [feedback-only\|final]` — verdict block, inline comments, card back to In Progress; `final` (the server's review of every Code Review card) always posts the verdict on the PR, and a pass labels the issue `Fable: approved` and moves the card to Done |
 | `commands/status.md` | `/sloth:status <issue> <comment-id>` — answer a mention when no session is running |
 | `commands/qa.md` | `/sloth:qa <issue>` — the daily QA sweep's test of one card: check the QA branch out, boot the app, test the merged fix in the browser, post the findings on the issue, write the verdict for the server |
 | `commands/smoke.md` | `/sloth:smoke <run>` — the scheduled smoke test of the whole app: check the pinned head out, build, boot the app, run the project's e2e suite against it (`SLOTH_E2E=1`), walk every user role's main flows in the browser, file the blockers and majors as issues, post the GO / NO-GO report on the report issue, write the verdict for the server |
@@ -79,9 +79,8 @@ The server sets these on every session; the commands read them and never hard-co
 | `SLOTH_COL_IN_PROGRESS_ID` / `_NAME` | Claimed / being worked on |
 | `SLOTH_COL_NEEDS_HELP_ID` / `_NAME` | Parked, waiting for a human (may be empty) |
 | `SLOTH_COL_CODE_REVIEW_ID` / `_NAME` | Handed over: the server gives every PR here `/sloth:review … final` on the review model, Fable by default |
-| `SLOTH_COL_APPROVED_ID` / `_NAME` | Passed that review; a human tests it here. Only a passing review moves a card in — the server then posts the preview link on the issue (may be empty) |
 | `SLOTH_COL_QA_ID` / `_NAME` | The merged fixes the daily QA sweep tests (`/sloth:qa`); the server moves a card out on the verdict (may be empty) |
-| `SLOTH_COL_DONE_ID` / `_NAME` | Where a closed issue's card ends up, and a card that passed the QA sweep — the server moves it; a session never needs to (may be empty) |
+| `SLOTH_COL_DONE_ID` / `_NAME` | The end of the flow: where a passing review moves a card, where a closed issue's card ends up, and a card that passed the QA sweep (may be empty) |
 | `SLOTH_COLUMNS` | Every Status column on the board as JSON `[{"id","name"}]`, Sloth's and the rest, so a session can move a card anywhere a human asks |
 | `SLOTH_QA_BRANCH` | The branch the QA sweep tests; empty means the repository's default branch |
 | `SLOTH_SMOKE_RUN` / `SLOTH_SMOKE_BRANCH` / `SLOTH_SMOKE_SHA` | A smoke test's own number, the branch it qualifies (resolved — never empty) and the exact head it tests; `brief.md` in the session directory says what to smoke when Settings does |
@@ -156,7 +155,7 @@ The **last message of the transcript is the report** — the monitor shows it.
 - With `SLOTH_PREVIEW_HOURS` above 0 an implement run that reaches Code Review leaves its app, database and worktree up and
   writes `preview.json`; the server does the teardown, hours later. Every other ending tears down in the session.
 - A card in Code Review is reviewed by the server (`/sloth:review … final`), Sloth's PR or a human's: a pass moves it to
-  Approved, where a human tests it from the preview link; a fail moves it back to In Progress with the findings, and a
+  Done, where Sloth leaves it alone; a fail moves it back to In Progress with the findings, and a
   new `/sloth:implement` run on the issue addresses them on the same branch. The review waits until the implement
   session that handed the card over has ended — one owner per card — and the verdict it posts on the PR is the record:
   a card left in Code Review with a verdict on its head and nobody on it is put where the verdict says.

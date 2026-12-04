@@ -12,7 +12,7 @@ import { previewLink } from './preview';
 
 /**
  * The webhook events that are read off the board rather than raised where they happen. Each one is a
- * *state* a card can be in — parked, handed to a reviewer, approved, closed — announced once when the
+ * *state* a card can be in — parked, handed to a reviewer, passed, closed — announced once when the
  * card enters it and remembered under `state/notified/`; the marker goes when the card leaves the state,
  * so the same card coming back is announced again. Reading states instead of watching for moves catches
  * the ones a session made, the ones the server made and the ones a human made by hand, all the same.
@@ -59,11 +59,12 @@ const STATES: State[] = [
     line: (i) => `${label(i)} ${i.title} is in ${i.status} — its PR awaits Sloth's review`,
   },
   {
+    // Open issues only: Done holds every closed card there ever was, and `merged` speaks for those.
     event: 'finalPassed',
-    of: (b) => inColumn(b, cfg().statusField.columns.approved.name).filter((i) => i.labels.includes(APPROVED_LABEL)),
+    of: (b) => inColumn(b, cfg().statusField.columns.done.name).filter((i) => !i.closed && i.labels.includes(APPROVED_LABEL)),
     line: (i) => {
       const link = previewLink(i);
-      return `${label(i)} ${i.title} passed its review — in ${i.status}, ready for a human to test${link ? `: ${link}` : ''}`;
+      return `${label(i)} ${i.title} passed its review — in ${i.status}${link ? `: ${link}` : ''}`;
     },
   },
   {
@@ -76,9 +77,9 @@ const STATES: State[] = [
 
 /**
  * The other half of `finalPassed`: a card that carried the label and does not any more. Leaving the
- * Approved column is not enough — trigger 6 files a merged card to Done with its label still on, and
- * that is a card whose review passed, not one whose review has to happen again. A card that left the
- * board entirely says nothing either.
+ * state is not enough — a merged card closes with its label still on, and that is a card whose review
+ * passed, not one whose review has to happen again. A card that left the board entirely says nothing
+ * either.
  */
 async function unapproved(item: BoardItem | undefined): Promise<void> {
   if (!item || item.labels.includes(APPROVED_LABEL)) return;

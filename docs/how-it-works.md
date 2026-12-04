@@ -48,24 +48,25 @@ board. When it finds work, it starts a Claude Code session to do it. That is all
    the whole diff, the checks and the screenshots, and always leaves its verdict as a comment on the PR.
    Problems: it comments inline on each one and moves the card back to *In Progress*, and the session that
    wrote the PR is started again on the same branch to address them — a round-trip, the PR keeps its number.
-   Clean: the issue gets the label `Fable: approved` and the card moves to *Approved*. No human reads code
+   Clean: the issue gets the label `Fable: approved` and the card moves to *Done*. No human reads code
    here unless they want to. With several PRs open at once the older ones stop merging as the newer ones
    land; turn on *Resolve merge conflicts* in Settings → General (`resolveConflicts`, off by default) and a
    PR of Sloth's that conflicts with its base while its card sits in *Code Review* gets the same round-trip:
    the session merges the base into the branch, resolves the conflicts, pushes, and the review waits for
    that head instead of reading one that cannot merge. Once per version of the PR, only Sloth's own PRs.
-6. **A human tests it in *Approved*.** Sloth comments on the issue that the card is ready to test, with the
-   preview link (the sign-in notes are on the PR); with no preview — your own PR, previews off — it points at
-   the PR to check out. That head is not reviewed again. A push to the branch after the pass takes the label
-   away and sends the card back to *Code Review* for a fresh look, and a check that turns red sends the
-   session that wrote the PR back to make the checks pass on the same branch.
-7. **The PR is merged.** By you, once it tests fine — or by Sloth when you asked it to: set *Auto-merge* in
+6. **From *Done* on, the card is yours.** A passed card is finished as far as Sloth is concerned: it is not
+   reviewed again, not moved and not commented on, whatever is pushed to its branch afterwards. The same
+   goes for any column Sloth has no role for — an *Approved* column you test from, a backlog: Sloth reads
+   nothing off a card there. Want another review? Put the card back in *Code Review*. Want it redone? Put
+   it in the watched column, or tell Sloth what to do in an `@sloth` comment.
+7. **The PR is merged.** By you — or by Sloth when you asked it to: set *Auto-merge* in
    Settings (`autoMerge` — `squash`, `merge` or `rebase`) and a PR that passed its review on the head that is
    on the branch now, whose checks are green and which merges cleanly, is merged for you as soon as that is
-   true — nobody tests it first, so it is off by default. Merging closes the issue, and a closed issue is the
-   end of the card: Sloth moves it to *Done*, takes the preview, the servers, the database and the worktree
-   down and deletes the branch. A PR closed without being merged does the opposite — the issue is still open,
-   so the card goes to *Sloth needs help* with a comment saying its PR was closed.
+   true — nobody looks at it first, so it is off by default. Merging closes the issue; the card is in *Done*
+   already and stays there, and Sloth takes the preview, the servers, the database and the worktree down and
+   deletes the branch. A PR closed without being merged while its card is still in *Code Review* does the
+   opposite — the issue is still open, so the card goes to *Sloth needs help* with a comment saying its PR
+   was closed.
 8. **Or the card waits in *QA* for the daily sweep.** Some teams do not close an issue on merge: the fix is
    deployed to a QA branch first and a tester confirms it. Put those cards in a *QA* column (Settings →
    Board, opt-in) and set a time of day in Settings → *QA sweep*: at that hour Sloth gives every card there a
@@ -222,7 +223,7 @@ was until a human has put the file right, and the branch's own history shows eve
 ├── runners/<repo>/      the checkout sessions start from
 ├── worktrees/<repo>/    one worktree per issue (and one per QA test while it runs)
 ├── sessions/<repo>/     one folder per session: its log, its state, its inbox — a QA test's verdict
-└── state/               markers so nothing is done twice (approved, handed, finished, closed, checks,
+└── state/               markers so nothing is done twice (approved, finished, closed, checks,
                          merged, qa); the pause; the day's QA sweep; the remote-access secret;
                          hours.jsonl — the hours ledger (see *Hours*)
 ```

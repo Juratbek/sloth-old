@@ -44,7 +44,7 @@ export interface HoldState {
  * used up — belongs to that card wherever it sits, and is asked about first because it is the more
  * useful answer: a paused Sloth is not why *this* card is blocked. The rest are the loop's, and apply
  * only where Sloth would otherwise be about to start something: the pickup queue and In Progress cards
- * with nobody on them. Everywhere else — Code Review, Approved, QA, Done — a card is waiting on a
+ * with nobody on them. Everywhere else — Code Review, QA, Done — a card is waiting on a
  * verdict, a human or a merge, and "Sloth is paused" would be noise.
  *
  * A card a session is live on is being worked and has no hold, with one exception: a Code Review card

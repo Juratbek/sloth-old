@@ -20,7 +20,6 @@ export interface Draft {
   inProgress?: ColumnRef;
   needsHelp?: ColumnRef;
   codeReview?: ColumnRef;
-  approved?: ColumnRef;
   /** Opt-in: the column the daily QA sweep tests; `{id:'', name:''}` means none. */
   qa?: ColumnRef;
   done?: ColumnRef;
@@ -53,8 +52,6 @@ export const draftFrom = (config: SlothConfig | null | undefined): Draft => ({
   inProgress: config?.statusField.columns.inProgress,
   needsHelp: config?.statusField.columns.needsHelp,
   codeReview: config?.statusField.columns.codeReview,
-  // An older config has no Approved column; the wizard offers to create one.
-  approved: config?.statusField.columns.approved?.id ? config.statusField.columns.approved : undefined,
   qa: config?.statusField.columns.qa?.id ? config.statusField.columns.qa : undefined,
   done: config?.statusField.columns.done?.id ? config.statusField.columns.done : undefined,
   admin: config?.roles.admin ?? '',

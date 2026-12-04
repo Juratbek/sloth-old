@@ -7,7 +7,6 @@ export const MATCH: Record<ColumnRole, RegExp> = {
   inProgress: /in[\s_-]?progress/i,
   needsHelp: /needs?[\s_-]?help|blocked|question/i,
   codeReview: /review/i,
-  approved: /approved|accepted/i,
   qa: /^\s*(qa|testing|in[\s_-]?test(ing)?)\s*$/i,
   done: /^\s*(done|closed|complete[d]?|shipped|merged)\s*$/i,
 };
@@ -17,9 +16,8 @@ export const OTHERS: { role: ColumnRole; label: string; hint: string; none?: str
   { role: 'inProgress', label: 'In Progress', hint: 'where a card goes while a session works on it' },
   { role: 'needsHelp', label: 'Needs help', hint: 'where a blocked session parks its card' },
   { role: 'codeReview', label: 'Code Review', hint: 'where a card goes once its PR is open — Sloth reviews it there' },
-  { role: 'approved', label: 'Approved', hint: 'where a card goes once its PR passed the review — ready for you to test' },
   { role: 'qa', label: 'QA', hint: 'the merged fixes a daily sweep tests on the QA branch — a pass goes to Done, a fail back to In Progress', none: 'none — no QA sweep' },
-  { role: 'done', label: 'Done', hint: 'where a card goes once its issue is closed — a merged PR closes it' },
+  { role: 'done', label: 'Done', hint: 'where a card goes once its PR passed the review — Sloth leaves it alone from there' },
 ];
 
 const NONE: ColumnRef = { id: '', name: '' };

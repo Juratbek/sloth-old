@@ -1,5 +1,5 @@
 ---
-description: Assess a PR against its wired issue — does it resolve it, is it safe to merge, does it add bugs or unnecessary changes — rate it 0–10, comment inline on the findings, and move the wired issue back to In Progress; in final mode the verdict is always posted on the PR, and a pass labels the issue `Fable: approved` and moves its card to Approved for a human to test
+description: Assess a PR against its wired issue — does it resolve it, is it safe to merge, does it add bugs or unnecessary changes — rate it 0–10, comment inline on the findings, and move the wired issue back to In Progress; in final mode the verdict is always posted on the PR, and a pass labels the issue `Fable: approved` and moves its card to Done
 argument-hint: <PR number or URL> [feedback-only|final]
 allowed-tools: Bash, Read, Grep, Glob, Skill, ToolSearch
 ---
@@ -27,11 +27,11 @@ your memory of the old one.
 
 If `$ARGUMENTS` contains `final`, this is the server's review of a card in `$SLOTH_COL_CODE_REVIEW_NAME`
 (trigger 4): the PR was handed over — by the implement session after its own reviewer loop, or by the human
-who wrote it — and this is the independent look it gets before a human tests it. Nobody reviews it after
-you: what you pass goes to `$SLOTH_COL_APPROVED_NAME` and a person tries it from the preview link. Everything
-else applies unchanged, plus three things: Step 4 **always** submits the review, pass or fail, with the verdict
-in its body; Step 5 moves the card on a pass too — to `$SLOTH_COL_APPROVED_NAME`; and Step 5.5: the wired issue
-carries the label **`Fable: approved`** exactly when this review passed.
+who wrote it — and this is the independent look it gets. Nobody reviews it after you: what you pass goes
+to `$SLOTH_COL_DONE_NAME`, and Sloth's part in the card ends there. Everything else applies unchanged, plus
+three things: Step 4 **always** submits the review, pass or fail, with the verdict in its body; Step 5 moves
+the card on a pass too — to `$SLOTH_COL_DONE_NAME`; and Step 5.5: the wired issue carries the label
+**`Fable: approved`** exactly when this review passed.
 
 ## 1. Resolve the PR and its wired issue
 
@@ -139,7 +139,7 @@ PR knows which pass this was and what produced it:
 
 ```
 **Sloth:**
-Review: **passed** — <rating>/10, resolves #<issue>, no new bugs. Labelled `Fable: approved`; card in <Approved column name>, ready for a human to test.
+Review: **passed** — <rating>/10, resolves #<issue>, no new bugs. Labelled `Fable: approved`; card in <Done column name>.
 _Final reviewer on `$SLOTH_MODEL`._
 ```
 
@@ -169,10 +169,15 @@ New bugs, or the PR does not resolve its issue, or both → move that issue's ca
 `$SLOTH_COL_IN_PROGRESS_ID`; on a Trello board, `board_move` by column name). Not on the board, or already
 there → leave it and note that in the report.
 
-Final mode, "OK to merge" **yes** → move it to `$SLOTH_COL_APPROVED_NAME` the same way, with
-`$SLOTH_COL_APPROVED_ID`; the server then tells the issue it is ready to test, with the preview link. An empty
-`$SLOTH_COL_APPROVED_ID` means the board has no such column: leave the card where it is and say so in the
-report. Outside final mode a pass moves nothing.
+Final mode, "OK to merge" **yes** → move it to `$SLOTH_COL_DONE_NAME` the same way, with
+`$SLOTH_COL_DONE_ID`. An empty `$SLOTH_COL_DONE_ID` means the board has no such column: leave the card
+where it is and say so in the report. Outside final mode a pass moves nothing.
+
+Final mode moves a card **only out of `$SLOTH_COL_CODE_REVIEW_NAME`**, on a pass and on a fail alike. The
+single-issue read gives the card's column: when it is anything else, a person moved the card while you were
+reading the PR — to `$SLOTH_COL_DONE_NAME` themselves, to a column of their own — and the card is theirs
+now. Post the review, set the label as Step 5.5 says, leave the card exactly where it is and report
+`nowhere — moved by a person to <column>`.
 
 Only ever move the issue wired to **this** PR.
 
@@ -213,7 +218,7 @@ OK to merge: <yes/no>
 New bugs: <yes/no>
 Unnecessary changes: <yes/no>
 Review comment: <review URL, or none — never none in final mode>
-Issue moved to: <In Progress / Approved / nowhere — issue number, or n/a>
+Issue moved to: <In Progress / Done / nowhere — issue number, or n/a>
 Fable: approved label: <added/removed — issue number, or n/a>
 ```
 
@@ -233,7 +238,7 @@ real gaps or scope creep; 3–4 partial or introduces bugs; 0–2 does not resol
 3. Outside feedback-only mode, the comments and the move to In Progress happen **exactly** when "OK to merge"
    is no. A clean PR that still leaves a requirement unimplemented gets both. Final mode adds two things: the
    review is submitted on every verdict, so a pass leaves a body-only review saying so, and a pass moves the
-   card to Approved — the only way a card ever gets there.
+   card to Done. Either move is made only while the card is still in Code Review (Step 5).
 4. "OK to merge" is **no** whenever the PR introduces a bug or fails to resolve its wired issue.
 5. Base every claim on the actual diff and issue text — cite `file:line` for each bug, in the block and in
    the comment.
@@ -243,4 +248,4 @@ real gaps or scope creep; 3–4 partial or introduces bugs; 0–2 does not resol
 7. The `Fable: approved` label is touched in final mode only, on the wired issue only, and mirrors this
    review's "OK to merge": yes adds it, no removes it. The label never stands alone: the review body on
    the PR says the same thing in words, whichever way the verdict went, and the card sits where the verdict
-   put it — Approved on a pass, In Progress on a fail.
+   put it — Done on a pass, In Progress on a fail — unless a person moved it first.

@@ -70,10 +70,14 @@ describe("boardEvents: the rest of a card's life", () => {
     fs.writeFileSync(statePath('finished', '3'), '');
     const board = [
       card(1, COLUMNS.codeReview.name),
-      card(2, COLUMNS.approved.name, { labels: ['Fable: approved'] }),
+      // A pass puts the card in Done with the label, its issue still open until the PR is merged.
+      card(2, COLUMNS.done.name, { labels: ['Fable: approved'] }),
       card(3, COLUMNS.done.name, { closed: true }),
-      // Closed, but not by anything Sloth did — the board is full of those.
+      // Closed, but not by anything Sloth did — the board is full of those, labelled or not.
       card(4, COLUMNS.done.name, { closed: true }),
+      card(5, COLUMNS.done.name, { closed: true, labels: ['Fable: approved'] }),
+      // A column people run by hand is not read at all.
+      card(6, 'Approved', { labels: ['Fable: approved'] }),
     ];
     await boardEvents(board);
     expect(events()).toEqual(['codeReview #1', 'finalPassed #2', 'merged #3']);
@@ -83,7 +87,7 @@ describe("boardEvents: the rest of a card's life", () => {
   });
 
   it('announces the label going as the failing verdict, once', async () => {
-    const passed = [card(2, COLUMNS.approved.name, { labels: ['Fable: approved'] })];
+    const passed = [card(2, COLUMNS.done.name, { labels: ['Fable: approved'] })];
     await boardEvents(passed);
     posted.length = 0;
     await boardEvents([card(2, COLUMNS.inProgress.name)]);
@@ -93,11 +97,11 @@ describe("boardEvents: the rest of a card's life", () => {
     expect(posted).toHaveLength(1);
   });
 
-  it('says nothing when a passed card is filed to Done with its label still on', async () => {
-    const passed = [card(2, COLUMNS.approved.name, { labels: ['Fable: approved'] })];
+  it('says nothing when a passed card is merged and closed with its label still on', async () => {
+    const passed = [card(2, COLUMNS.done.name, { labels: ['Fable: approved'] })];
     await boardEvents(passed);
     posted.length = 0;
-    // Trigger 6 files the merged card away; the label is still there, so its review did not fail.
+    // The PR is merged and trigger 6 sweeps the run up; the label is still there, so its review did not fail.
     fs.mkdirSync(statePath('finished'), { recursive: true });
     fs.writeFileSync(statePath('finished', '2'), '');
     await boardEvents([card(2, COLUMNS.done.name, { closed: true, labels: ['Fable: approved'] })]);
@@ -108,7 +112,7 @@ describe("boardEvents: the rest of a card's life", () => {
   it('raises finalFailed for someone who subscribed to it but not to finalPassed', async () => {
     configure({ helpWebhook: 'https://hooks.example.com/x', webhookEvents: ['finalFailed'] });
     // The pass is not announced, but it is still recorded — otherwise its going could never be noticed.
-    await boardEvents([card(2, COLUMNS.approved.name, { labels: ['Fable: approved'] })]);
+    await boardEvents([card(2, COLUMNS.done.name, { labels: ['Fable: approved'] })]);
     expect(posted).toHaveLength(0);
     expect(exists(statePath('notified', 'finalPassed', '2'))).toBe(true);
     await boardEvents([card(2, COLUMNS.inProgress.name)]);

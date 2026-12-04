@@ -14,7 +14,7 @@ import type { RepoConfig } from './repo-types';
 export type { IssueRef, PrRef, RepoConfig } from './repo-types';
 export { REPO_RE, issueLabel, issueUrl, prUrl, repoKey, repoName, tagged, untag } from './repo-types';
 
-/** How trigger 8 merges a PR that passed the review; `''` leaves merging — and the test in Approved — to a human. */
+/** How trigger 8 merges a PR that passed the review; `''` leaves merging to a human. */
 export type MergeMethod = '' | 'squash' | 'merge' | 'rebase';
 export const MERGE_METHODS: MergeMethod[] = ['', 'squash', 'merge', 'rebase'];
 
@@ -52,7 +52,7 @@ export interface AgentModels {
   tester: string;
   /** The reviewer subagent an implement session asks before it hands the PR over. */
   reviewer: string;
-  /** `/sloth:review … final` of a Code Review card's PR (trigger 4) — the review that moves a card to Approved. */
+  /** `/sloth:review … final` of a Code Review card's PR (trigger 4) — the review that moves a card to Done. */
   final: string;
   /** `/sloth:status`: the reply to an @sloth question when no session is running. */
   status: string;
@@ -178,7 +178,7 @@ export interface SlothConfig {
   webhookEvents: WebhookEvent[];
   /**
    * Merge a PR once its review passed, its checks are green and it merges cleanly — with this
-   * `gh pr merge` method, as soon as it passes: the human test in Approved is skipped. Empty (the default)
+   * `gh pr merge` method, as soon as it passes, with nobody looking at it in between. Empty (the default)
    * leaves the merge to a human.
    */
   autoMerge: MergeMethod;

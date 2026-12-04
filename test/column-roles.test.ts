@@ -18,12 +18,12 @@ describe('columnFor', () => {
     expect(columnFor('codeReview', undefined, options).id).toBe('5');
   });
   it('falls back to a column to create under the default name', () => {
-    expect(columnFor('approved', undefined, options)).toEqual({ id: '', name: 'Approved' });
+    expect(columnFor('done', undefined, options.filter((o) => o.name !== 'Done'))).toEqual({ id: '', name: 'Done' });
   });
   it('keeps a choice that is still on the board, or one to create', () => {
     expect(columnFor('pickup', { id: '1', name: 'Backlog' }, options).id).toBe('1');
     expect(columnFor('pickup', { id: 'gone', name: 'Gone' }, options).id).toBe('2');
-    expect(columnFor('approved', { id: '', name: 'Accepted' }, options)).toEqual({ id: '', name: 'Accepted' });
+    expect(columnFor('done', { id: '', name: 'Shipped' }, options)).toEqual({ id: '', name: 'Shipped' });
   });
 });
 

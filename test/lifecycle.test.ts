@@ -83,7 +83,7 @@ describe('finished (trigger 6)', () => {
   it('leaves a human branch alone, files the card once, and forgets a re-opened issue', async () => {
     configure({ statusField: { id: 'PVTSSF_1', columns: { ...COLUMNS, done: { id: '', name: '' } } } });
     wired({ 2: [{ pr: 11, sha: 'bbb', head: 'feature/x', state: 'MERGED' }] });
-    const closed = [card(2, COLUMNS.approved.name, { closed: true })];
+    const closed = [card(2, COLUMNS.inProgress.name, { closed: true })];
     await finished(closed);
     expect(called(/DELETE/)).toHaveLength(0);
     expect(exists(statePath('finished', '2'))).toBe(true);
@@ -91,8 +91,34 @@ describe('finished (trigger 6)', () => {
     wired({ 2: [{ pr: 11, sha: 'bbb', head: 'feature/x', state: 'MERGED' }] });
     await finished(closed);
     expect(called(/graphql/)).toHaveLength(0);
-    await finished([card(2, COLUMNS.approved.name)]);
+    await finished([card(2, COLUMNS.inProgress.name)]);
     expect(exists(statePath('finished', '2'))).toBe(false);
+  });
+
+  it('sweeps up after a card that is already in Done without moving it — a passing review put it there before the merge', async () => {
+    makeSession('issue', 20, {});
+    wired({ 20: [{ pr: 40, sha: 'aaa', head: 'sloth/issue-20-fix', state: 'MERGED' }] });
+    await finished([card(20, COLUMNS.done.name, { closed: true, labels: ['Fable: approved'] })]);
+    expect(called(/item-add|item-edit/)).toHaveLength(0);
+    expect(called(/api -X DELETE repos\/acme\/widgets\/git\/refs\/heads\/sloth\/issue-20-fix/)).toHaveLength(1);
+    expect(exists(statePath('finished', '20'))).toBe(true);
+    expect(readLog().join('\n')).toMatch(/#20 is closed — sweeping up what its run left/);
+  });
+
+  it('reads nothing off a Done card Sloth never ran on, nor off a card in a column people run by hand', async () => {
+    // Done holds every closed card the board ever had; only the ones with a run of Sloth's are its business.
+    makeSession('issue', 22, {});
+    wired({ 21: [{ pr: 41, sha: 'bbb', head: 'sloth/issue-21-fix', state: 'MERGED' }], 22: [{ pr: 42, sha: 'ccc', head: 'sloth/issue-22-fix', state: 'MERGED' }] });
+    await finished([card(21, COLUMNS.done.name, { closed: true }), card(22, 'Approved', { closed: true })]);
+    expect(called(/graphql|item-add|item-edit|DELETE|issue comment/)).toHaveLength(0);
+    expect(exists(statePath('finished', '21'))).toBe(false);
+    expect(exists(statePath('finished', '22'))).toBe(false);
+  });
+
+  it('parks nothing for a PR closed unmerged once its card is in Done or in a column of a person’s', async () => {
+    wired({ 23: [{ pr: 43, sha: 'ddd', head: 'sloth/issue-23-x', state: 'CLOSED' }], 24: [{ pr: 44, sha: 'eee', head: 'sloth/issue-24-x', state: 'CLOSED' }] });
+    await finished([card(23, COLUMNS.done.name), card(24, 'Approved')]);
+    expect(called(/issue comment|item-edit/)).toHaveLength(0);
   });
 
   it('says a branch was already gone when GitHub 422s, and skips cards outside its columns', async () => {
@@ -123,7 +149,7 @@ describe('finished (trigger 6)', () => {
       7: [{ pr: 16, sha: 'g', head: 'sloth/issue-7-x', state: 'CLOSED' }],
       8: [{ pr: 17, sha: 'h', head: 'sloth/issue-8-x', state: 'CLOSED' }],
     });
-    await finished([card(6, COLUMNS.codeReview.name), card(7, COLUMNS.codeReview.name), card(8, COLUMNS.approved.name, { labels: ['Sloth: skip'] })]);
+    await finished([card(6, COLUMNS.codeReview.name), card(7, COLUMNS.codeReview.name), card(8, COLUMNS.codeReview.name, { labels: ['Sloth: skip'] })]);
     expect(called(/issue comment/)).toHaveLength(0);
   });
 
@@ -140,7 +166,8 @@ describe('finished (trigger 6)', () => {
 describe('failedChecks (trigger 7)', () => {
   it("sends the session back to its own PR once per head, dropping the approval label", async () => {
     wired({ 1: [{ pr: 10, sha: 'abcdef1234', head: 'sloth/issue-1-x', checks: 'FAILURE' }] });
-    const board = [card(1, COLUMNS.approved.name, { labels: ['Fable: approved'] })];
+    // The label of an earlier pass, on a card a person put back in Code Review.
+    const board = [card(1, COLUMNS.codeReview.name, { labels: ['Fable: approved'] })];
     await failedChecks(board);
     expect(called(/issue edit 1 .*--remove-label Fable: approved/)).toHaveLength(1);
     expect(launches()).toEqual([
@@ -164,9 +191,19 @@ describe('failedChecks (trigger 7)', () => {
       card(1, COLUMNS.codeReview.name),
       card(2, COLUMNS.codeReview.name),
       card(3, COLUMNS.codeReview.name, { labels: ['Sloth: skip'] }),
-      card(4, COLUMNS.approved.name),
+      card(4, COLUMNS.codeReview.name),
     ]);
     expect(launches()).toEqual([]);
+  });
+
+  it('leaves a red check alone once the card is in Done or in a column of a person’s — the label stays, nothing is launched', async () => {
+    wired({
+      1: [{ pr: 10, sha: 'a', head: 'sloth/issue-1-x', checks: 'FAILURE' }],
+      2: [{ pr: 11, sha: 'b', head: 'sloth/issue-2-x', checks: 'FAILURE' }],
+    });
+    await failedChecks([card(1, COLUMNS.done.name, { labels: ['Fable: approved'] }), card(2, 'Approved', { labels: ['Fable: approved'] })]);
+    expect(launches()).toEqual([]);
+    expect(called(/graphql|issue edit|item-edit/)).toHaveLength(0);
   });
 
   it('waits while the review of the same PR is still reading it', async () => {
@@ -226,7 +263,7 @@ describe('conflicts (trigger 10)', () => {
     expect(exists(statePath('conflicts', '10-new'))).toBe(true);
   });
 
-  it("leaves a human's PR, a mergeable or unknown head, a skipped card, an Approved card, a live session and a running review alone", async () => {
+  it("leaves a human's PR, a mergeable or unknown head, a skipped card, a passed card in Done, a live session and a running review alone", async () => {
     configure({ resolveConflicts: true });
     makeSession('issue', 5, { pid: alivePid() });
     makeSession('approved', 16, { pid: alivePid() });
@@ -245,7 +282,7 @@ describe('conflicts (trigger 10)', () => {
       card(3, COLUMNS.codeReview.name),
       card(4, COLUMNS.codeReview.name, { labels: ['Sloth: skip'] }),
       card(5, COLUMNS.codeReview.name),
-      card(6, COLUMNS.approved.name, { labels: ['Fable: approved'] }),
+      card(6, COLUMNS.done.name, { labels: ['Fable: approved'] }),
       card(7, COLUMNS.codeReview.name),
     ]);
     expect(launches()).toEqual([]);
@@ -264,7 +301,7 @@ describe('conflicts (trigger 10)', () => {
 });
 
 describe('autoMerge (trigger 8)', () => {
-  const approvedCard = (n: number) => card(n, COLUMNS.approved.name, { labels: ['Fable: approved'] });
+  const approvedCard = (n: number) => card(n, COLUMNS.done.name, { labels: ['Fable: approved'] });
 
   it('merges a PR that passed its final review on this very head', async () => {
     configure({ autoMerge: 'squash' });
@@ -277,13 +314,23 @@ describe('autoMerge (trigger 8)', () => {
     expect(called(/pr merge/)).toHaveLength(1);
   });
 
+  it('reads nothing off a closed card in Done, or off a card in a column people run by hand', async () => {
+    // Done is where every closed card ends up; only an open one still has a PR to merge.
+    configure({ autoMerge: 'squash' });
+    marker('approved', '29-iii');
+    marker('approved', '30-jjj');
+    wired({ 1: [{ pr: 29, sha: 'iii', head: 'sloth/issue-1-x', checks: 'SUCCESS' }], 2: [{ pr: 30, sha: 'jjj', head: 'sloth/issue-2-x', checks: 'SUCCESS' }] });
+    await autoMerge([card(1, COLUMNS.done.name, { closed: true, labels: ['Fable: approved'] }), card(2, 'Approved', { labels: ['Fable: approved'] })]);
+    expect(called(/graphql|pr merge/)).toHaveLength(0);
+  });
+
   it('never merges the PR of a Sloth: skip card, however well its review went', async () => {
     // Trigger 4 reviews a skipped card on purpose — the column is the signal there — and a pass labels it
     // and moves it here. Merging it would be the one place Sloth acts on a card a human took over.
     configure({ autoMerge: 'squash' });
     marker('approved', '28-hhh');
     wired({ 1: [{ pr: 28, sha: 'hhh', head: 'sloth/issue-1-x', checks: 'SUCCESS' }] });
-    await autoMerge([card(1, COLUMNS.approved.name, { labels: ['Fable: approved', 'Sloth: skip'] })]);
+    await autoMerge([card(1, COLUMNS.done.name, { labels: ['Fable: approved', 'Sloth: skip'] })]);
     expect(called(/pr merge/)).toHaveLength(0);
     expect(exists(statePath('merged', '28-hhh'))).toBe(false);
   });
@@ -294,7 +341,7 @@ describe('autoMerge (trigger 8)', () => {
     expect(called(/graphql/)).toHaveLength(0);
     configure({ autoMerge: 'merge' });
     marker('approved', '21-old');
-    await autoMerge([approvedCard(1), card(2, COLUMNS.approved.name)]);
+    await autoMerge([approvedCard(1), card(2, COLUMNS.done.name)]);
     expect(called(/pr merge/)).toHaveLength(0);
   });
 
