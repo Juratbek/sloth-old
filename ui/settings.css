@@ -1,0 +1,138 @@
+/*
+ * What Sloth adds to T3 Code's settings — a project's Flow section, and the Limits page — drawn the way
+ * T3 Code draws its own pages: the same tokens (these are its dark defaults; inside T3 Code its live values
+ * are used), the same sections, cards, rows and controls.
+ */
+:root {
+  color-scheme: dark;
+  --background: #000;
+  --foreground: oklch(97% 0 none);
+  --card: color-mix(in srgb, oklch(14.5% 0 none) 97%, #fff);
+  --border: color-mix(in oklab, #fff 8%, transparent);
+  --input: color-mix(in oklab, #fff 11%, transparent);
+  --muted: color-mix(in oklab, #fff 3%, transparent);
+  --muted-foreground: oklch(70.8% 0 none);
+  --accent: color-mix(in oklab, #fff 4%, transparent);
+  --primary: oklch(57.1% 0.21 264);
+  --primary-foreground: #fff;
+  --ring: oklch(57.1% 0.21 264);
+  --success: oklch(69.6% 0.17 162.48);
+  --warning: oklch(76.9% 0.188 70.08);
+  --destructive: color-mix(in srgb, oklch(63.7% 0.237 25.331) 90%, #fff);
+  --font: -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+  --line: color-mix(in oklab, var(--border) 60%, transparent);
+  --control: color-mix(in oklab, var(--input) 32%, transparent);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { background: var(--background); scrollbar-width: thin; scrollbar-color: var(--input) transparent; }
+body { margin: 0; color: var(--foreground); font: 14px/1.45 var(--font); -webkit-font-smoothing: antialiased; }
+main { max-width: 896px; margin: 0 auto; padding: 24px 24px 48px; }
+.page { display: flex; flex-direction: column; gap: 32px; }
+h2, h3, p { margin: 0; }
+.muted { color: var(--muted-foreground); }
+
+/* A section: its title, then a card of rows. */
+section { display: flex; flex-direction: column; gap: 10px; }
+.head { display: flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 4px 0 16px; }
+.head h2 { flex: 1; font-size: 16px; font-weight: 600; }
+.head .grow { flex: 1; }
+.head .seg { margin: 0 0 0 -16px; }
+.card { border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--card) 40%, transparent); box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); }
+.card > * + *, .detail > * + *, .rows > * + * { border-top: 1px solid color-mix(in oklab, var(--border) 50%, transparent); }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 32px; padding: 12px 16px; }
+.row.stack { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.row h3 { font-size: 14px; font-weight: 500; min-height: 20px; }
+.row p { margin-top: 4px; max-width: 42rem; font-size: 12px; line-height: 1.5; color: var(--muted-foreground); text-wrap: pretty; }
+.row .ctl { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+.empty { padding: 14px 16px; font-size: 12px; color: var(--muted-foreground); }
+
+/* Controls. */
+input, select, textarea, button { font: inherit; color: var(--foreground); outline: none; }
+input, select { height: 28px; min-width: 160px; padding: 0 9px; border: 1px solid var(--input); border-radius: 8px; background-color: var(--control); }
+input[type='number'] { min-width: 0; width: 88px; }
+select { appearance: none; padding-right: 28px; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 7px center; }
+select option { background: var(--card); color: var(--foreground); }
+textarea { display: block; width: 100%; padding: 8px 10px; border: 1px solid var(--input); border-radius: 8px; background: var(--control); font: 12px/1.55 ui-monospace, 'Cascadia Code', Consolas, monospace; resize: vertical; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { border-color: var(--ring); box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--ring) 24%, transparent); }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--input); border-radius: 8px; background: var(--control); font-size: 14px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+button:hover { background: color-mix(in oklab, var(--input) 64%, transparent); }
+button:active { scale: 0.97; }
+button:focus-visible { box-shadow: inset 0 0 0 2px var(--ring); }
+button:disabled { opacity: 0.64; pointer-events: none; }
+button.ghost { height: 24px; padding: 0 7px; border-color: transparent; background: transparent; font-size: 12px; color: var(--muted-foreground); }
+button.ghost:hover { background: var(--accent); color: var(--foreground); }
+button.ghost.danger:hover { color: var(--destructive); }
+.switch { width: 30px; height: 18px; padding: 2px; border: 0; border-radius: 999px; background: var(--input); justify-content: flex-start; transition: background-color 0.2s; }
+.switch:hover { background: var(--input); }
+.switch i { width: 14px; height: 14px; border-radius: 50%; background: var(--muted-foreground); transition: translate 0.2s, background-color 0.2s; }
+.switch[aria-checked='true'] { background: var(--primary); }
+.switch[aria-checked='true'] i { translate: 12px 0; background: var(--primary-foreground); }
+.seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--accent); margin: 16px 24px 0; }
+.seg button { height: 24px; border-color: transparent; background: transparent; border-radius: 6px; color: var(--muted-foreground); }
+.seg button[aria-pressed='true'] { background: var(--border); color: var(--foreground); }
+
+.tag { font-size: 12px; color: var(--muted-foreground); white-space: nowrap; }
+
+/* The flow: a map of steps, in the manner of T3 Code's map of environments. */
+.bar { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 6px 12px; font-size: 12px; color: var(--muted-foreground); }
+.bar span:first-child { flex: 1; }
+.bar button { margin-left: -8px; }
+.bar select.ghost { field-sizing: content; height: 24px; min-width: 0; padding: 0 24px 0 7px; border-color: transparent; background-color: transparent; background-position: right 4px center; font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
+.bar select.ghost:hover { background-color: var(--accent); color: var(--foreground); }
+.bar select.ghost:disabled { opacity: 0.64; pointer-events: none; }
+.bar button.icon { width: 24px; padding: 0; }
+.bar button.icon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.bar .warn { color: var(--warning); }
+.canvas { position: relative; height: 300px; overflow: auto; background-color: color-mix(in oklab, var(--background) 50%, transparent); background-image: radial-gradient(circle, var(--border) 1px, transparent 1.5px); background-size: 27.6px 27.6px; user-select: none; scrollbar-width: thin; scrollbar-color: var(--input) transparent; }
+.canvas .lines { position: absolute; left: 0; top: 0; pointer-events: none; }
+.canvas .wire { z-index: 2; }
+.canvas .boxes { position: relative; min-width: 100%; }
+.line { fill: none; stroke: color-mix(in oklab, var(--success) 80%, transparent); stroke-width: 2; }
+.line.dashed { stroke: color-mix(in oklab, var(--muted-foreground) 55%, transparent); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.line.pending { stroke: var(--foreground); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.head-end { fill: color-mix(in oklab, var(--success) 80%, transparent); }
+.box { position: absolute; display: flex; align-items: center; gap: 8px; width: 160px; height: 52px; padding: 0 10px; border: 1px solid color-mix(in oklab, var(--foreground) 20%, transparent); border-radius: 8px; background: var(--card); box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); cursor: grab; touch-action: none; }
+.box.start, .box.end { border-radius: 999px; padding: 0 14px; border-color: color-mix(in oklab, var(--foreground) 25%, transparent); }
+.box.selected { box-shadow: inset 0 0 0 2px var(--primary); }
+/* With a step selected, the rest of the map steps back — as T3 Code's map of environments does. */
+.box { transition: opacity 0.15s; }
+.box.dim { opacity: 0.45; }
+.line.dim, .pill.dim { opacity: 0.25; }
+/* While a line is drawn from a step's dot: the steps it may end on stand out, and the one under the pointer is marked. */
+.canvas.wiring .box { opacity: 0.45; }
+.canvas.wiring .box.can { opacity: 1; }
+.canvas.wiring .box.target { box-shadow: inset 0 0 0 2px var(--success); }
+.canvas.wiring .pill { pointer-events: none; }
+.detail-head { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; }
+.detail-head .glyph { display: grid; width: 16px; height: 16px; flex: none; color: var(--muted-foreground); }
+.detail-head .glyph svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.detail-head div { flex: 1; min-width: 0; }
+.detail-head h3 { font-size: 14px; font-weight: 600; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.detail-head p { font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+.box .icon { display: grid; place-items: center; width: 26px; height: 26px; flex: none; border-radius: 6px; background: var(--accent); color: var(--muted-foreground); }
+.box.start .icon, .box.end .icon { background: transparent; width: 18px; }
+.box .icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.box.help .icon { color: var(--warning); }
+.box.end .icon { color: var(--success); }
+.box .text { display: grid; min-width: 0; }
+.box strong, .box small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.box strong { font-size: 12px; font-weight: 600; line-height: 16px; }
+.box small { font-size: 11px; line-height: 15px; color: var(--muted-foreground); }
+.handle { position: absolute; right: -6px; top: 50%; translate: 0 -50%; width: 11px; height: 11px; border: 1.5px solid color-mix(in oklab, var(--foreground) 45%, transparent); border-radius: 50%; background: var(--card); cursor: crosshair; }
+.handle:hover { border-color: var(--foreground); background: var(--foreground); }
+.pill { position: absolute; z-index: 1; translate: -50% -50%; display: flex; align-items: center; height: 18px; padding: 0 6px; border: 1px solid color-mix(in oklab, var(--success) 70%, transparent); border-radius: 999px; background: var(--background); font-size: 11px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: text; }
+.pill:hover, .pill:focus-visible { border-color: var(--success); outline: none; }
+input.pill.edit { min-width: 0; width: auto; field-sizing: content; color: var(--foreground); text-align: center; border-color: var(--ring); box-shadow: none; }
+.pair { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.pair select { min-width: 0; }
+.legend { display: flex; align-items: center; gap: 12px; min-height: 30px; padding: 4px 12px; font-size: 11px; color: var(--muted-foreground); background: color-mix(in oklab, var(--background) 50%, transparent); }
+.legend:last-child { border-radius: 0 0 12px 12px; }
+.legend span { display: flex; align-items: center; gap: 6px; }
+.legend i { width: 18px; border-top: 2px solid color-mix(in oklab, var(--success) 80%, transparent); }
+.legend i.dashed { border-top: 1.5px dashed color-mix(in oklab, var(--muted-foreground) 55%, transparent); }
+
+@media (max-width: 560px) {
+  .row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .row .ctl { justify-content: flex-start; flex-wrap: wrap; }
+}

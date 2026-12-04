@@ -1,42 +1,51 @@
 {
   "name": "sloth",
+  "productName": "Sloth",
+  "version": "2.0.0",
+  "description": "Works a GitHub project board with T3 Code: Todo → In Progress → Sloth needs help / Code Review → Completed.",
+  "author": "Juratbek",
+  "license": "MIT",
   "private": true,
-  "version": "0.1.0",
   "type": "module",
-  "packageManager": "pnpm@10.24.0",
+  "main": "src/main.js",
+  "packageManager": "pnpm@10.28.1",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "start": "vite preview",
-    "lint": "tsc --noEmit",
-    "test": "vitest run"
-  },
-  "dependencies": {
-    "@playwright/mcp": "0.0.79",
-    "@tanstack/react-query": "^5.66.5",
-    "qrcode": "^1.5.4",
-    "react": "^19.2.4",
-    "react-dom": "^19.2.4"
+    "start": "electron .",
+    "test": "node --test",
+    "icon": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/make-icon.ps1",
+    "dist": "electron-builder --win nsis --publish never"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.1.18",
-    "@testing-library/dom": "^10.4.1",
-    "@testing-library/react": "^16.3.3",
-    "@testing-library/user-event": "^14.6.7",
-    "@types/node": "^22.10.2",
-    "@types/qrcode": "^1.5.6",
-    "@types/react": "^19.2.4",
-    "@types/react-dom": "^19.2.3",
-    "@vitejs/plugin-react": "^5.1.2",
-    "jsdom": "^30.0.1",
-    "tailwindcss": "^4.1.17",
-    "typescript": "^5.7.2",
-    "vite": "^7.3.1",
-    "vitest": "^4.1.11"
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
-      "esbuild"
+      "electron"
     ]
+  },
+  "build": {
+    "appId": "uz.deployed.sloth",
+    "productName": "Sloth",
+    "files": [
+      "src/**",
+      "ui/**",
+      "build/icon.png",
+      "build/tray.png",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png",
+      "artifactName": "Sloth-Setup.exe"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "shortcutName": "Sloth"
+    }
   }
 }

@@ -1,0 +1,30 @@
+/*
+ * What Sloth's parts of T3 Code's settings need on top of `settings.css`: their footing in T3 Code's page,
+ * the map filling the window, and the Limits page taking the place of T3 Code's.
+ */
+.sloth {
+  --line: color-mix(in oklab, var(--border) 60%, transparent);
+  --control: color-mix(in oklab, var(--input) 32%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* Full screen: the section is shown on top of everything (as a popover), the map takes the room, and the selected step sits beside it. */
+.sloth.full { position: fixed; inset: 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 16px; border: 0; overflow: hidden; background: var(--background); }
+.sloth.full > section { flex: 1; min-height: 0; }
+.sloth.full .inline { display: none; }
+.sloth.full .map { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto; }
+.sloth.full .map > .bar { grid-area: 1 / 1; }
+.sloth.full .map > .canvas { grid-area: 2 / 1; height: auto; }
+.sloth.full .map > .legend { grid-area: 3 / 1; }
+.sloth.full .map > .detail { grid-area: 1 / 2 / span 3; width: 420px; overflow: hidden auto; border-top: 0; border-left: 1px solid color-mix(in oklab, var(--border) 50%, transparent); scrollbar-width: thin; scrollbar-color: var(--input) transparent; }
+
+/* The Limits page: T3 Code's page is hidden while it is picked, and this one sits in its place, laid out the same. */
+[data-sloth-open] > :not(.sloth-page) { display: none !important; }
+/* So are the actions T3 Code's page has in the header — all but the way out. */
+[data-workspace-area="settings"]:has([data-sloth-open]) header button:not([aria-label="Close"]) { display: none !important; }
+.sloth.sloth-page { width: 100%; max-width: 896px; margin: 0 auto; padding: 24px 24px 48px; }

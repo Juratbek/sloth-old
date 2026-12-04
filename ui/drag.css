@@ -1,0 +1,6 @@
+/*
+ * A window without a title bar is moved by the top bars of the page. T3 Code's page marks them only inside
+ * its own app, so Sloth does: every bar of the top bar's height, but not what is pressed or typed in on it.
+ */
+[class*='h-[var(--workspace-topbar-height)]']:not(.fixed) { -webkit-app-region: drag; }
+[class*='h-[var(--workspace-topbar-height)]'] :is(button, a, input, textarea, select, [role='button'], [role='tab'], [role='combobox']) { -webkit-app-region: no-drag; }
