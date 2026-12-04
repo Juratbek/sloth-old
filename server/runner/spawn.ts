@@ -189,7 +189,7 @@ export async function launch(issue: IssueRef, order?: string): Promise<boolean> 
 
 /**
  * Trigger 4: the review of one PR version — `/sloth:review <pr> final` on `models.final`: the verdict is
- * always posted on the PR; a pass labels the wired issue `Fable: approved` and moves its card to Approved,
+ * always posted on the PR; a pass labels the wired issue `Fable: approved` and moves its card to Done,
  * a fail removes that label and sends the card back to In Progress. The review is Sloth's first priority:
  * it is held by the machine alone, never by the session caps — a card in Code Review is work that is done
  * and waiting, and a short read-only look must not queue behind the hour-long sessions that build. It

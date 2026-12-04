@@ -6,7 +6,7 @@ import { log } from './log';
 
 /** The wizard's half of a Trello board: the lists Sloth's roles resolve to, created when the board lacks them. */
 
-const ROLES: ColumnRole[] = ['pickup', 'inProgress', 'needsHelp', 'codeReview', 'approved', 'qa', 'done'];
+const ROLES: ColumnRole[] = ['pickup', 'inProgress', 'needsHelp', 'codeReview', 'qa', 'done'];
 
 const asked = (role: ColumnRole, wanted: Record<ColumnRole, ColumnRef>) => !OPT_IN_COLUMNS.includes(role) || !!(wanted[role].id || wanted[role].name);
 const byName = (lists: TrelloList[], name: string) => lists.find((l) => l.name.toLowerCase() === name.toLowerCase());
@@ -22,7 +22,7 @@ export async function ensureTrelloLists(board: string, wanted: Record<ColumnRole
   const pickup = resolve('pickup');
   if (!pickup) throw new Error(`the watched list "${wanted.pickup.name}" is not on this board`);
   const nameOf = (role: ColumnRole) => wanted[role].name || DEFAULT_COLUMN_NAMES[role];
-  const middle = (['inProgress', 'needsHelp', 'codeReview', 'approved', 'qa'] as ColumnRole[]).filter((role) => asked(role, wanted) && !resolve(role));
+  const middle = (['inProgress', 'needsHelp', 'codeReview', 'qa'] as ColumnRole[]).filter((role) => asked(role, wanted) && !resolve(role));
   const last = (['done'] as ColumnRole[]).filter((role) => asked(role, wanted) && !resolve(role));
   if (middle.length || last.length) {
     log(`creating Trello lists: ${[...middle, ...last].map(nameOf).join(', ')}`);

@@ -31,7 +31,7 @@ const AGENTS: { role: AgentRole; label: string; hint: string; orchestrated?: { l
   {
     role: 'final',
     label: 'Code review',
-    hint: "The independent review of every PR in Code Review — Sloth's own and a human's — once per PR head. Its verdict lands on the PR; a pass moves the card to Approved for a human to test, a fail sends it back to In Progress.",
+    hint: "The independent review of every PR in Code Review — Sloth's own and a human's — once per PR head. Its verdict lands on the PR; a pass moves the card to Done, a fail sends it back to In Progress.",
   },
   { role: 'status', label: 'Mentions', hint: 'Answers a mention on an issue or PR when no session is running on it — where is it, why is it waiting.' },
   {

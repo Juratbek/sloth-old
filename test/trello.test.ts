@@ -21,7 +21,6 @@ const LISTS = {
   inProgress: { id: 'l-wip', name: 'In Progress' },
   needsHelp: { id: 'l-help', name: 'Sloth needs help' },
   codeReview: { id: 'l-review', name: 'Code Review' },
-  approved: { id: 'l-approved', name: 'Approved' },
   qa: { id: '', name: '' },
   done: { id: 'l-done', name: 'Done' },
 };
@@ -225,19 +224,18 @@ describe('columns and labels on Trello', () => {
       }
       return { ok: true, status: 200, json: async () => answers[`${method} ${path}`] ?? [] };
     });
-    const wanted = { pickup: { id: 'l-todo', name: 'Todo' }, inProgress: { id: '', name: '' }, needsHelp: { id: '', name: 'Stuck' }, codeReview: { id: '', name: '' }, approved: { id: '', name: '' }, qa: { id: '', name: '' }, done: { id: '', name: '' } };
+    const wanted = { pickup: { id: 'l-todo', name: 'Todo' }, inProgress: { id: '', name: '' }, needsHelp: { id: '', name: 'Stuck' }, codeReview: { id: '', name: '' }, qa: { id: '', name: '' }, done: { id: '', name: '' } };
     const columns = await ensureTrelloLists(BOARD, wanted);
     expect(trelloCalls(/POST \/lists/).map((h) => [h.params.get('name'), h.params.get('pos')])).toEqual([
-      ['In Progress', '2400'],
-      ['Stuck', '2800'],
-      ['Code Review', '3200'],
-      ['Approved', '3600'],
+      ['In Progress', '2500'],
+      ['Stuck', '3000'],
+      ['Code Review', '3500'],
       ['Done', 'bottom'],
     ]);
     expect(columns.inProgress).toEqual({ id: 'new-1', name: 'In Progress' });
     expect(columns.needsHelp.name).toBe('Stuck');
     expect(columns.qa).toEqual({ id: '', name: '' });
-    expect(columns.done).toEqual({ id: 'new-5', name: 'Done' });
+    expect(columns.done).toEqual({ id: 'new-4', name: 'Done' });
   });
   it('creates the skip label on the board once, beside the one in the repository', async () => {
     await ensureSkipLabel();

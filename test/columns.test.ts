@@ -12,7 +12,7 @@ vi.mock('../server/runner/gh', () => import('./gh-mock'));
  * back matters as much as what comes out: an option dropped from it is deleted off the board.
  */
 
-const ROLES: ColumnRole[] = ['pickup', 'inProgress', 'needsHelp', 'codeReview', 'approved', 'qa', 'done'];
+const ROLES: ColumnRole[] = ['pickup', 'inProgress', 'needsHelp', 'codeReview', 'qa', 'done'];
 
 /** Every role asked for by name, none by id, unless the test says otherwise. */
 const asking = (over: Partial<Record<ColumnRole, ColumnRef>> = {}): Record<ColumnRole, ColumnRef> =>
@@ -90,19 +90,21 @@ describe('ensureColumns', () => {
     expect(out.inProgress).toEqual({ id: 'o2', name: 'In Progress' }); // found by id, named as the board names it
     expect(out.codeReview).toEqual({ id: 'o4', name: 'Code Review' });
     expect(out.done).toEqual({ id: 'o6', name: 'Done' });
+    // The board's own Approved column is none of Sloth's roles: it is neither resolved nor touched.
+    expect(Object.keys(out).sort()).toEqual(['codeReview', 'done', 'inProgress', 'needsHelp', 'pickup', 'qa']);
     expect(sent).toEqual([]); // nothing was missing, so the option list was never rewritten
   });
 
   it('creates the flow columns right after the pickup one and Done at the end, keeping every existing option', async () => {
     board('Backlog', 'Todo', 'Icebox');
     const out = await ensureColumns('PVTSSF_1', asking());
-    expect(sent.map((o) => o.name)).toEqual(['Backlog', 'Todo', 'In Progress', 'Sloth needs help', 'Code Review', 'Approved', 'Icebox', 'Done']);
+    expect(sent.map((o) => o.name)).toEqual(['Backlog', 'Todo', 'In Progress', 'Sloth needs help', 'Code Review', 'Icebox', 'Done']);
     // Every option the board already had is passed back with its id — one dropped from the list is deleted.
     expect(sent.filter((o) => o.id).map((o) => o.id)).toEqual(['o1', 'o2', 'o3']);
     expect(out.inProgress.name).toBe('In Progress');
     expect(out.done.name).toBe('Done');
     expect(out.pickup.id).toBe('o2');
-    expect(readLog().join('\n')).toMatch(/creating board columns: In Progress, Sloth needs help, Code Review, Approved, Done/);
+    expect(readLog().join('\n')).toMatch(/creating board columns: In Progress, Sloth needs help, Code Review, Done/);
   });
 
   it('creates QA only when it is asked for — a board with no QA step gets no column', async () => {

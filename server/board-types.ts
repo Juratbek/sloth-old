@@ -1,5 +1,5 @@
 /**
- * The home panel's mirror of the GitHub board: Sloth's seven columns in pipeline order, the cards on
+ * The home panel's mirror of the GitHub board: Sloth's six columns in pipeline order, the cards on
  * them, and what Sloth's newest run on each card is doing. It is a *mirror* — the view is built from
  * the board the loop already read (`runner/board-snapshot.ts`), never from a fetch of its own, and
  * nothing in the UI writes back to GitHub.
@@ -9,7 +9,7 @@ import type { SessionStatus, WatcherSession } from './types';
 
 /**
  * The label `/sloth:review <pr> final` puts on an issue whose PR passed. It lives here, and not in
- * `runner/markers.ts` (which re-exports it), because an Approved card renders a badge for it and the
+ * `runner/markers.ts` (which re-exports it), because a card that passed renders a badge for it and the
  * UI cannot import a module that reaches for `node:fs`.
  */
 export const APPROVED_LABEL = 'Fable: approved';
@@ -26,7 +26,7 @@ export const SKIP_LABEL = 'Sloth: skip';
 export const skipped = (item: { labels: string[] }): boolean => item.labels.includes(SKIP_LABEL);
 
 /** Sloth's columns, always in this order — the pipeline, not the order the GitHub board happens to be in. */
-export const PIPELINE: ColumnRole[] = ['pickup', 'inProgress', 'needsHelp', 'codeReview', 'approved', 'qa', 'done'];
+export const PIPELINE: ColumnRole[] = ['pickup', 'inProgress', 'needsHelp', 'codeReview', 'qa', 'done'];
 
 /** How far back Done looks. A closed card older than this is archive, not this week's work. */
 export const DONE_DAYS = 7;

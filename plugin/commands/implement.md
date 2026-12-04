@@ -566,10 +566,10 @@ retry gh project item-edit --id "$ITEM_ID" --project-id "$SLOTH_PROJECT_ID" \
 ```
 
 The server reviews the PR there (`/sloth:review … final`, another agent on its own model) — it waits for this
-session to end first, so the card has one owner at a time — and moves the card on: to `$SLOTH_COL_APPROVED_NAME`
-for a human to test, or back to `$SLOTH_COL_IN_PROGRESS_NAME` with the findings as review comments — a new
+session to end first, so the card has one owner at a time — and moves the card on: to `$SLOTH_COL_DONE_NAME`
+on a pass, or back to `$SLOTH_COL_IN_PROGRESS_NAME` with the findings as review comments — a new
 run of this command then addresses them (Step 1, *Existing PR*). Never move the card to
-`$SLOTH_COL_APPROVED_NAME` yourself.
+`$SLOTH_COL_DONE_NAME` yourself.
 
 With `SLOTH_PREVIEW_HOURS` above `0`, hand the running app over too: write `preview.json` as the **`session`**
 skill's *Teardown* says — the app's one local URL and how to sign in, both from the project's run skill — and

@@ -38,7 +38,7 @@ const BLANK: SlothConfig = {
   project: { provider: 'github', id: '', number: 0, owner: '', title: '' },
   statusField: {
     id: '',
-    columns: { pickup: BLANK_COLUMN, inProgress: BLANK_COLUMN, needsHelp: BLANK_COLUMN, codeReview: BLANK_COLUMN, approved: BLANK_COLUMN, qa: BLANK_COLUMN, done: BLANK_COLUMN },
+    columns: { pickup: BLANK_COLUMN, inProgress: BLANK_COLUMN, needsHelp: BLANK_COLUMN, codeReview: BLANK_COLUMN, qa: BLANK_COLUMN, done: BLANK_COLUMN },
   },
   worktreesDir: '~/.sloth/worktrees',
   sessionsDir: '~/.sloth/sessions',

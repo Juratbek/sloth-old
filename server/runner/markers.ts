@@ -20,7 +20,7 @@ export const statePath = (...parts: string[]) => path.join(cfg().stateDir, ...pa
 
 /**
  * A marker named after an issue or a PR, tagged with its repository (`repos.ts` `tag`): `finished/12`,
- * `handed/30-<sha>` — with `@owner~name` on the end in every repository but the legacy one.
+ * `checks/30-<sha>` — with `@owner~name` on the end in every repository but the legacy one.
  */
 export const marker = (dir: string, base: string, ref: IssueRef): string => statePath(dir, tag(base, ref.repo));
 /** The `<pr>-<sha>` marker of one head, in the directory `kind` keeps them in (`MARKERS`). */

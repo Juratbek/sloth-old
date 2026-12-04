@@ -9,13 +9,13 @@ const h = vi.hoisted(() => ({ ran: [] as string[], failing: '' }));
 
 vi.mock('../server/runner/triggers', async (importOriginal) => {
   const real = await importOriginal<typeof import('../server/runner/triggers')>();
-  const watch = <K extends 'reviews' | 'handover' | 'retryStranded' | 'pickup'>(name: K) =>
+  const watch = <K extends 'reviews' | 'retryStranded' | 'pickup'>(name: K) =>
     (async (...args: Parameters<(typeof real)[K]>) => {
       h.ran.push(name);
       if (h.failing === name) throw new Error(`${name} exploded`);
       return (real[name] as (...a: unknown[]) => Promise<void>)(...args);
     }) as (typeof real)[K];
-  return { ...real, reviews: watch('reviews'), handover: watch('handover'), retryStranded: watch('retryStranded'), pickup: watch('pickup') };
+  return { ...real, reviews: watch('reviews'), retryStranded: watch('retryStranded'), pickup: watch('pickup') };
 });
 vi.mock('../server/runner/gh', () => import('./gh-mock'));
 vi.mock('node:child_process', () => import('./child-process-mock'));
@@ -58,7 +58,7 @@ describe('the checkout step', () => {
     expect(h.ran).toEqual([]);
     await new Promise((r) => setTimeout(r, 0));
     await tick({ board: true });
-    expect(h.ran).toEqual(['reviews', 'handover', 'retryStranded', 'pickup']);
+    expect(h.ran).toEqual(['reviews', 'retryStranded', 'pickup']);
   });
 
   it('starts nothing while there is no checkout to start it in', async () => {
@@ -75,14 +75,14 @@ describe('a step that throws', () => {
     await tick({ board: true });
     // Everything after the review still had its turn — the card in In Progress and the pickup column
     // are not held hostage by a review that could not be read.
-    expect(h.ran).toEqual(['reviews', 'handover', 'retryStranded', 'pickup']);
+    expect(h.ran).toEqual(['reviews', 'retryStranded', 'pickup']);
   });
 
   it('is logged under the name of the step, and not as the whole tick failing', async () => {
-    h.failing = 'handover';
+    h.failing = 'retryStranded';
     await tick({ board: true });
     const log = readLog().join('\n');
-    expect(log).toContain('step handover failed: handover exploded');
+    expect(log).toContain('step retry stranded failed: retryStranded exploded');
     expect(log).not.toMatch(/tick failed/);
   });
 
@@ -92,6 +92,6 @@ describe('a step that throws', () => {
     h.failing = '';
     h.ran = [];
     await tick({ board: true });
-    expect(h.ran).toEqual(['reviews', 'handover', 'retryStranded', 'pickup']);
+    expect(h.ran).toEqual(['reviews', 'retryStranded', 'pickup']);
   });
 });

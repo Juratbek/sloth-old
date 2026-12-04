@@ -185,11 +185,9 @@ export function normalizeConfig(input: unknown): SlothConfig {
         // Optional: with no needs-help column a blocked session leaves the card and marks itself blocked.
         needsHelp: optional(columns.needsHelp, 'needsHelp'),
         codeReview: column(columns.codeReview, 'codeReview'),
-        // Optional: without it a passing review leaves the card in Code Review and trigger 5 (the hand-over comment) never fires.
-        approved: optional(columns.approved, 'approved'),
         // Optional: the column the daily QA sweep tests (trigger 9); without it there is no sweep.
         qa: optional(columns.qa, 'qa'),
-        // Optional: without it a closed issue's card stays where it is (trigger 6).
+        // Optional: without it a passing review leaves the card in Code Review (trigger 4) and a closed issue's card stays where it is (trigger 6).
         done: optional(columns.done, 'done'),
       },
     },

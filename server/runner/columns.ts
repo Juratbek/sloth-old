@@ -17,12 +17,11 @@ const CREATED: { role: ColumnRole; color: string }[] = [
   { role: 'inProgress', color: 'YELLOW' },
   { role: 'needsHelp', color: 'ORANGE' },
   { role: 'codeReview', color: 'PURPLE' },
-  { role: 'approved', color: 'GREEN' },
   { role: 'qa', color: 'BLUE' },
 ];
 /** Done belongs at the end of the board, not next to the flow columns. */
 const CREATED_LAST: { role: ColumnRole; color: string }[] = [{ role: 'done', color: 'GRAY' }];
-const ROLES: ColumnRole[] = ['pickup', 'inProgress', 'needsHelp', 'codeReview', 'approved', 'qa', 'done'];
+const ROLES: ColumnRole[] = ['pickup', 'inProgress', 'needsHelp', 'codeReview', 'qa', 'done'];
 /** Whether a role is wanted at all: an opt-in one (QA) only with an id or a name — a board without a QA step gets no column. */
 const asked = (role: ColumnRole, wanted: Record<ColumnRole, ColumnRef>) => !OPT_IN_COLUMNS.includes(role) || !!(wanted[role].id || wanted[role].name);
 
@@ -34,7 +33,7 @@ export async function fieldOptions(fieldId: string): Promise<FieldOption[]> {
 let known: ColumnRef[] = [];
 
 /**
- * Every Status column on the board, in board order — the five Sloth roles and all the others
+ * Every Status column on the board, in board order — Sloth's roles and all the others
  * (Planning, Backlog, Done…), so a session can carry out "move it to Planning". Refreshed by each tick
  * (1 rate-limit point); a failed read keeps the last list, so a network blip never blanks it.
  */
@@ -59,19 +58,21 @@ export const resetColumns = (): void => {
 /**
  * The columns a card can be parked in, so trigger 6 knows where to look for a `blocked` marker: `park`
  * leaves one wherever the card stood when the move to needs-help was refused, or when the board has no
- * such column — In Progress, but also Code Review (a review given up or stopped) and Approved (a PR
- * closed unmerged). The pickup column is deliberately not one of them: the park comment offers moving the
- * card back there as the way to *start over*, and trigger 6 relaunching it first would continue the dead
- * run instead — its handoff kept, its hours booked as continued.
+ * such column — In Progress, but also Code Review (a review given up or stopped, a PR closed unmerged).
+ * The pickup column is deliberately not one of them: the park comment offers moving the card back there
+ * as the way to *start over*, and trigger 6 relaunching it first would continue the dead run instead —
+ * its handoff kept, its hours booked as continued.
  */
 export const parkedColumns = (): string[] => {
   const col = cfg().statusField.columns;
-  return [col.inProgress, col.needsHelp, col.codeReview, col.approved].map((c) => c.name).filter(Boolean);
+  return [col.inProgress, col.needsHelp, col.codeReview].map((c) => c.name).filter(Boolean);
 };
 
 /**
- * The columns Sloth still has something to do in — a card outside them is nobody's business. The pickup
- * column is one: a card left there whose issue was closed is filed away rather than picked up.
+ * The columns Sloth still has something to do in — a card outside them is nobody's business, and that
+ * is the whole of the rule for the columns people run by hand (an Approved column, Done): Sloth reads
+ * nothing off a card there and moves none of them. The pickup column is one of Sloth's: a card left there
+ * whose issue was closed is filed away rather than picked up.
  */
 export const workedColumns = (): string[] => [cfg().statusField.columns.pickup.name, ...parkedColumns()].filter(Boolean);
 
@@ -86,8 +87,8 @@ const asInput = (o: FieldOption) => ({
 });
 
 /**
- * Resolves the five column roles to real Status option ids, creating the missing In Progress /
- * needs-help / Code Review / Approved options right after the pickup column. The mutation replaces the whole
+ * Resolves the column roles to real Status option ids, creating the missing In Progress /
+ * needs-help / Code Review options right after the pickup column. The mutation replaces the whole
  * option list, so every existing option is passed back with its id — dropping one deletes it.
  */
 export async function ensureColumns(fieldId: string, wanted: Record<ColumnRole, ColumnRef>): Promise<ConfigColumns> {

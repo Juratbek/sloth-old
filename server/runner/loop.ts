@@ -20,7 +20,7 @@ import { prune } from './retention';
 import { answered } from './answers';
 import { pausedUntil, reap } from './run-control';
 import { checkCopy } from './hours-copy';
-import { handover, pickup, retryStranded, reviews } from './triggers';
+import { pickup, retryStranded, reviews } from './triggers';
 import { healthTick } from '../health';
 import { checkoutInBackground, checkoutReady } from '../checkout';
 import { isWebhookLive, onWebhookChange } from '../webhook';
@@ -175,7 +175,6 @@ async function tickSteps({ board = false, comments: wantComments = false }: Tick
     // A conflict is the other way a finished PR stops being done; red checks go first, so a head with both
     // is sent back for the checks and the tick after sees whether the new head still conflicts.
     await step('conflicts', () => conflicts(items!));
-    await step('handover', () => handover(items!));
     await step('auto-merge', () => autoMerge(items!));
     await step('retry stranded', () => retryStranded(items!));
     await step('answered', () => answered(items!));

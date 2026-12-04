@@ -167,9 +167,8 @@ async function sweepDead(r: RunRef): Promise<void> {
  * Whether a review run that ended still `working` did in fact finish: its verdict is on the PR, for the
  * head it was started on (`launchApproved` writes that beside the run). The review command has no
  * teardown of its own to speak of, and a run that skipped `set_state done` used to read as "died without
- * a verdict": `reap` dropped the head's marker, trigger 4 saw an Approved card with an unreviewed head,
- * took the label and the card back and reviewed the same commit again — six passes in half an hour on one
- * PR, then a park for "no verdict". The PR is the record that cannot be skipped, so it is asked first.
+ * a verdict": `reap` dropped the head's marker and trigger 4 reviewed the same commit again — six passes
+ * in half an hour on one PR, then a park for "no verdict". The PR is the record that cannot be skipped, so it is asked first.
  */
 async function verdictPosted(r: RunRef, dir: string): Promise<boolean> {
   if (r.kind !== 'approved') return false;

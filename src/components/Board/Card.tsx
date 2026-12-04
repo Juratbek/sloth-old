@@ -31,7 +31,7 @@ export default function Card({ card, role, several = false, onSelect }: { card: 
   const preview = safeUrl(card.preview?.url);
   const previewLink = preview && card.preview?.key ? `${preview}/?sloth_key=${card.preview.key}` : preview;
   const cost = card.sessionId ? (card.cost === null ? '—' : usd(card.cost)) : undefined;
-  const approved = role === 'approved' && card.labels.includes(APPROVED_LABEL);
+  const approved = role === 'done' && card.labels.includes(APPROVED_LABEL);
   const owner = card.assignees[0];
   const held = skipped(card);
   const waited = role === 'needsHelp' && card.since ? duration(Date.now() / 1000 - card.since) : undefined;

@@ -9,7 +9,7 @@ const LOGINS = /[\s,]+/;
 const EVENTS: { event: WebhookEvent; label: string; hint: string }[] = [
   { event: 'needsHelp', label: 'Needs help', hint: 'A card lands in the needs-help column: a session asked its questions and is waiting.' },
   { event: 'codeReview', label: 'Code Review', hint: 'A card arrives in Code Review — its PR is open and waits for Sloth\'s review.' },
-  { event: 'finalPassed', label: 'Review passed', hint: 'A card reached Approved with the `Fable: approved` label: its PR passed the review and is ready for a human to test — the message carries the preview link.' },
+  { event: 'finalPassed', label: 'Review passed', hint: 'A card reached Done with the `Fable: approved` label and its issue still open: its PR passed the review — the message carries the preview link.' },
   { event: 'finalFailed', label: 'Review pass taken back', hint: 'A card lost that label again — the branch moved on after the pass, or its checks turned red.' },
   { event: 'merged', label: 'Issue closed', hint: 'A PR was merged and Sloth filed its card away in Done.' },
   { event: 'qaPassed', label: 'QA passed', hint: 'The daily QA sweep tested a card on the QA branch and it passed — the card is in Done.' },

@@ -31,13 +31,12 @@ The short version; the tick-by-tick account is in [docs/how-it-works.md](docs/ho
 | 1 | An issue sits in the watched column | Moves it to In Progress and starts `/sloth:implement <n>`, most important card first (`priorityField`). A card the session cannot build without guessing is refined first: questions on the issue, the card parked meanwhile, then a `## Spec` in the body it builds to |
 | 2 | An issue sits in In Progress with no live session | Relaunches it, at most `maxRetries` times in a row; the comment that then parks the card says how each run ended — its last step and its own final report — so nobody has to open `run.log` to learn why |
 | 3 | Someone on the team mentions `@sloth` in a comment — on an issue, or on the PR that closes it, in its conversation or on a line of its diff | Leaves 👀 on the comment, then delivers it to the live session; with no session, an order (admin or developer) starts one and anything else gets a status reply, on the thread it was written in — a review-thread comment is answered in that thread, and an answer written there wakes a parked card like one in the conversation. A login with no role is ignored; a PR linked to no issue gets told so |
-| 4 | An issue in Code Review — `Sloth: skip` or not, Sloth's PR or a human's, draft or ready — has an open wired PR whose current head has not been reviewed | **Sloth's first priority**: runs `/sloth:review <pr> final` on the review model (`models.final`, `fable` by default), once per PR head — ahead of every other row that starts a session, and held back by the machine only, never by the session caps. The verdict is posted on the PR either way: a pass labels the issue `Fable: approved` and moves the card to Approved, a fail comments inline and moves it back to In Progress, where row 2 sends the session back to address the findings. An Approved card pushed to after its pass loses the label and comes back to Code Review for a fresh review. Pending checks wait a tick; a red check on a branch of Sloth's is row 7's, and a red check on a human's PR — which row 7 will not take either — is reviewed as it stands, with the red check in the reviewer's report. One owner per card: the review waits until the session that wrote the PR has ended, and a Code Review card whose head already has a verdict on the PR — with nobody on it — is put where that verdict says, so a card left behind by a race unsticks itself |
-| 5 | An issue in Approved carries `Fable: approved` for its current head | Comments once on the issue that it is ready for a human to test — with the preview link when the app is up behind one, else the PR to check out |
-| 6 | An issue Sloth was working on is **closed** | Moves the card to Done, takes its preview, servers, database and worktree down, and deletes the `sloth/issue-<n>-…` branch of the PR that closed it. A PR closed *without* being merged parks its still-open issue instead |
-| 7 | The checks on a PR **Sloth wrote** are red, its card in Code Review or Approved | Sends the session back to the branch to make them pass — once per commit, keeping the PR. A human's PR is left to its author |
-| 8 | A PR that passed its review is green and merges cleanly | Merges it with the `autoMerge` method — as soon as that is true, so nobody tests it in Approved first. Off by default: merging stays a human's call until you ask for it |
+| 4 | An issue in Code Review — `Sloth: skip` or not, Sloth's PR or a human's, draft or ready — has an open wired PR whose current head has not been reviewed | **Sloth's first priority**: runs `/sloth:review <pr> final` on the review model (`models.final`, `fable` by default), once per PR head — ahead of every other row that starts a session, and held back by the machine only, never by the session caps. The verdict is posted on the PR either way: a pass labels the issue `Fable: approved` and moves the card to Done, where Sloth's part in it ends; a fail comments inline and moves it back to In Progress, where row 2 sends the session back to address the findings. Code Review is the only column read for this: a card in Done, or in a column you run by hand, is never taken back for a review — put it in Code Review yourself to ask for one. Pending checks wait a tick; a red check on a branch of Sloth's is row 7's, and a red check on a human's PR — which row 7 will not take either — is reviewed as it stands, with the red check in the reviewer's report. One owner per card: the review waits until the session that wrote the PR has ended, and a Code Review card whose head already has a verdict on the PR — with nobody on it — is put where that verdict says, so a card left behind by a race unsticks itself |
+| 6 | An issue Sloth was working on is **closed** | Moves the card to Done — a card a passing review already put there stays exactly where it is — takes its preview, servers, database and worktree down, and deletes the `sloth/issue-<n>-…` branch of the PR that closed it. A PR closed *without* being merged parks its still-open issue instead, while its card is in Code Review |
+| 7 | The checks on a PR **Sloth wrote** are red, its card in Code Review | Sends the session back to the branch to make them pass — once per commit, keeping the PR. A human's PR is left to its author |
+| 8 | A PR that passed its review is green and merges cleanly | Merges it with the `autoMerge` method — as soon as that is true, so nobody looks at it first. Off by default: merging stays a human's call until you ask for it, and it is the one thing Sloth ever does for a card in Done |
 | 9 | It is `qa.at` o'clock and the QA column holds cards | **The QA sweep**: every card there — a merged fix, deployed to `qa.branch` — gets `/sloth:qa <n>` on `models.qa`, a session of its own that checks the branch out at its current head, boots the app and tests the fix in the browser as the user it concerns. The findings go on the issue with screenshots; a pass moves the card to Done, a fail to In Progress (row 2 then starts an implement run on the findings), an inconclusive test leaves it for a human. Once per card per head, so a passed card is not tested again until the branch moves. A card whose tests keep dying before they reach a verdict (`maxRetries + 1` of them on one head) is **blocked** instead — see *Blocked cards*. Off until a QA column is chosen — then daily at `qa.at`, 20:00 unless changed; **sweep now** on the home panel runs one regardless |
-| 10 | A PR **Sloth wrote** conflicts with its base, its card in Code Review | With `resolveConflicts` on: sends the session back to the branch to merge the base in and resolve the conflicts — once per commit, keeping the PR — and holds row 4's review until the resolved head is on the branch, so the PR is reviewed once, on a head that merges. Off by default: a round-trip is a whole session. A human's PR, a `Sloth: skip` card and an Approved card are left alone |
+| 10 | A PR **Sloth wrote** conflicts with its base, its card in Code Review | With `resolveConflicts` on: sends the session back to the branch to merge the base in and resolve the conflicts — once per commit, keeping the PR — and holds row 4's review until the resolved head is on the branch, so the PR is reviewed once, on a head that merges. Off by default: a round-trip is a whole session. A human's PR, a `Sloth: skip` card and a card that already passed are left alone |
 | 11 | It is `smoke.at` o'clock and `smoke.everyDays` days have passed since the last one | **The smoke test**: one `/sloth:smoke <n>` session on `models.smoke` checks `smoke.branch` out at its current head, builds it, boots the app and has a browser tester walk the main flows of every user role, happy paths only — release qualification, not a review. Blockers and majors are filed as issues — each with a screenshot of the failing screen, or it is not filed — and put on the board with no status for a human to triage; the GO / NO-GO report, screenshots included, is a comment on the open issue titled `Smoke test reports`. Nothing on the board moves. One run at a time; a due run held by the slots or the machine starts on the next tick that can. Off until `smoke.everyDays` is set — daily is 1, weekly 7; **test now** on the home panel runs one regardless |
 
 The board is read every 5 minutes, comments every 2 — every 30 seconds while the GitHub webhook is not
@@ -52,13 +51,19 @@ with every check's own answer on the hover; clicking it asks again. The checks a
 taken once at start-up, then at most every 10 minutes from the board tick, so a `gh auth status` never
 rides the 5-minute poll (`GET /api/health`, `POST /api/health/check`).
 
+- **Sloth works four columns, and only those**: the watched one, In Progress, needs help and Code Review
+  (plus QA, when you opted in). A card anywhere else is yours — Done, where a passing review puts it, and
+  every column Sloth has no role for, such as an *Approved* column your team tests from. Sloth never moves
+  such a card, never reviews or relaunches it and never comments on it, whatever happens on its branch;
+  a push or a red check after the pass is yours to see. The ways back in are yours too: move the card to
+  Code Review for a review or to the watched column to start over, or order Sloth with an `@sloth` comment.
+  Row numbers are kept from before this rule, which is why there is no row 5 — it was a comment on passed cards.
 - **The `Sloth: skip` label keeps Sloth off a card.** Put it on an issue and Sloth leaves it alone in
   any column — no pickup, no relaunch, no fixing its checks; take it off and the card is Sloth's again.
   Sloth creates the label in the repo when it starts. Every row above but 4 reads "an issue without
   `Sloth: skip`". The one exception is the review in Code Review (trigger 4): a skipped card is reviewed
   too, and a rejection sends it back to In Progress still labelled, so the owner keeps it. Its *pass* goes
-  no further — a skipped card is not handed over (trigger 5) and its PR is never auto-merged (trigger 8),
-  whatever the verdict said. Assignees mean
+  no further than Done — its PR is never auto-merged (trigger 8), whatever the verdict said. Assignees mean
   nothing to Sloth — an assigned card is worked like any other — and Sloth never assigns anyone or requests
   a reviewer.
 - **Priority**: the watched column is worked in the order of the board's `Priority` field — its options top
@@ -76,10 +81,10 @@ rides the 5-minute poll (`GET /api/health`, `POST /api/health/check`).
   hears about it, along with anything else in `webhookEvents`, see *Configuration*),
   *Code Review* (trigger 4 — every PR there is reviewed by another agent on `models.final`, Fable by default; a GitHub
   approval does not skip it, the verdict lands on the PR pass or fail, and a pass labels the issue `Fable: approved` and
-  moves the card on), *Approved* (a human tests it there, from the link trigger 5 posts on the issue; without the column
-  a passing card stays in Code Review), *QA* (opt-in — the merged fixes the daily sweep tests, trigger 9; a
-  board without a QA step leaves it at *none* and no column is created), and *Done*, where the card
-  of a closed issue lands (trigger 6; without the column the card stays where it is — and so does a card that passed QA).
+  moves the card to Done), *QA* (opt-in — the merged fixes the daily sweep tests, trigger 9; a
+  board without a QA step leaves it at *none* and no column is created), and *Done*, the end of the flow: where a
+  card lands once its PR passed the review (trigger 4), once its issue is closed (trigger 6) or once it passed QA —
+  without the column the card stays where it is in all three cases.
   Missing columns are created after the pickup column — Done at the end of the board — without dropping any existing option.
 - **Sessions** are detached `claude -p … --plugin-dir <sloth>/plugin` runs in the runner checkout.
   They survive a Sloth restart. `maxActive` may work at once, `maxAlive` including the ones waiting
@@ -131,8 +136,8 @@ rides the 5-minute poll (`GET /api/health`, `POST /api/health/check`).
   column (or closing the issue) lifts the block on its own, since the sweep no longer owns it.
 - **Previews** (`previewHours`, default 24): an implement session that hands its PR to Code Review leaves
   the app it tested running — its own database, seeded, nothing shared — and Sloth puts a tunnel in front
-  of it and posts the link on the PR, with how to sign in; once the PR passes its review the link is posted
-  on the issue too, for whoever tests the card in Approved — in a browser, without checking anything out.
+  of it and posts the link on the PR, with how to sign in — for whoever wants to try the change in a
+  browser, without checking anything out.
   A preview counts as up only once that comment has landed: a `gh` call GitHub refused is tried again on
   the next tick, rather than leaving the PR with no link while the monitor says there is one.
   The environment comes down after `previewHours`, when the PR closes,
@@ -155,7 +160,7 @@ rides the 5-minute poll (`GET /api/health`, `POST /api/health/check`).
 │                                   slot-1@owner~name/ beside it is the worktree of a second repository in the same slot
 ├── sessions/<repo>/                issue-42/, approved-91/, qa-42/ — pid, state.json, inbox/, run.log, preview.json, verdict …
 │                                   (issue-42@owner~name/ for a card in a second repository)
-└── state/                          seen/, approved/, handed/, notified/, finished/, closed/, checks/, merged/,
+└── state/                          seen/, approved/, notified/, finished/, closed/, checks/, merged/,
                                     merge-failed/, qa/ dedupe markers; blocked/ the cards Sloth gave up on;
                                     paused, paused_until, pruned_at, qa_sweep, qa_ran; slots/ which run holds which worktree slot, and slot-<n>.warm for the stack a slot keeps warm
 ```
@@ -307,10 +312,10 @@ gear in the header) edits every key, by section; whatever is left out defaults:
 | `priorityField` | `Priority` | A single-select field on the board whose option order ranks the watched column. Missing from the board, or empty here: cards are picked up in board order. On Trello the position in the list is the order |
 | `keepDays` | `30` | How long a finished run is kept. Once an hour Sloth deletes the session directories, transcripts (under `~/.claude/projects`) and status-reply markers older than this — never a live, parked or previewing run. Worktrees go sooner: a leftover per-issue one as soon as its run is over (one git has already forgotten is deleted outright), a pool slot past `maxActive` once nobody holds it. The same sweep caps what a run leaves behind whatever its age: every `.turbo/cache` back under 512 MB, oldest entry first, and the server logs of a finished run back to their last 2 MB. `watcher.log` is rotated to `watcher.log.1` past 5 MB |
 | `helpLogins` | `[]` | GitHub logins `@`-mentioned in the comment that parks a card in *needs help*, so GitHub notifies them (not the login `gh` writes with — GitHub skips self-mentions) |
-| `autoMerge` | `""` | How trigger 8 merges a PR whose review passed, whose checks are green and which merges cleanly: `squash`, `merge` or `rebase` (the `gh pr merge` methods) — as soon as it passes, skipping the human test in Approved. Empty leaves merging to a human |
+| `autoMerge` | `""` | How trigger 8 merges a PR whose review passed, whose checks are green and which merges cleanly: `squash`, `merge` or `rebase` (the `gh pr merge` methods) — as soon as it passes, with nobody looking at it first. Empty leaves merging to a human |
 | `resolveConflicts` | `false` | Trigger 10 (Settings → *General*): when a PR Sloth wrote conflicts with its base and its card is in Code Review, the implement session goes back to the branch, merges the base in and resolves the conflicts, once per head; the review of that head waits for the resolved one. Off leaves conflicts to a human |
 | `helpWebhook` | `""` | URL POSTed once per event in `webhookEvents` (`{event, text, content, repo, issue, title, url, column, pr?}` — Slack and Discord incoming webhooks read `text` / `content` as is) |
-| `webhookEvents` | `["needsHelp"]` | What `helpWebhook` hears about (Settings → *Notifications*, one toggle each): `needsHelp` (a card is parked), `codeReview` (a PR awaits Sloth's review), `finalPassed` (the review passed and the card is in Approved, with the preview link) / `finalFailed` (the `Fable: approved` label was taken back), `merged` (Sloth filed a closed issue away), `qaPassed` / `qaFailed` (the QA sweep's verdict on a card), `smokePassed` / `smokeFailed` (the smoke test's verdict — GO or GO with risks, against NO-GO or inconclusive — with the report issue's link), `blocked` (Sloth gave up on a card), `stopped` (a run was stopped or parked), `usageLimit` (a Claude limit paused the watcher), `hoursTampered` (the hours ledger or its branch copy no longer checks out, see *Hours*) |
+| `webhookEvents` | `["needsHelp"]` | What `helpWebhook` hears about (Settings → *Notifications*, one toggle each): `needsHelp` (a card is parked), `codeReview` (a PR awaits Sloth's review), `finalPassed` (the review passed and the card is in Done, with the preview link) / `finalFailed` (the `Fable: approved` label was taken back), `merged` (Sloth filed a closed issue away), `qaPassed` / `qaFailed` (the QA sweep's verdict on a card), `smokePassed` / `smokeFailed` (the smoke test's verdict — GO or GO with risks, against NO-GO or inconclusive — with the report issue's link), `blocked` (Sloth gave up on a card), `stopped` (a run was stopped or parked), `usageLimit` (a Claude limit paused the watcher), `hoursTampered` (the hours ledger or its branch copy no longer checks out, see *Hours*) |
 | `tunnel` | `["cloudflared", "tunnel", "--url", "http://localhost:{port}"]` | The command Sloth runs so the UI is reachable from outside (see *Remote access*); the first bare `https://` URL it prints is the address |
 | `publicUrl` | — | Where the UI is already reachable — your own tunnel or domain. Set, no tunnel is started |
 | `stack` | `"auto"` | What the sessions' app needs on this machine, out of the stack Sloth can install: `postgresql`, `redis`, `node`, `python`, `java` (see *Stack* below). `auto` reads the checkout at every start; a list pins it |
@@ -357,7 +362,7 @@ and an SSE stream. Transcripts are read from `~/.claude/projects/<runner root, n
 
 The header's **Board** button opens the board on a page of its own — the whole window, since half a screen
 was not enough to see a pipeline in. It shows Sloth's columns in pipeline order — pickup, In Progress,
-needs help, Code Review, Approved, Done — whatever order the GitHub board puts them in, each column
+needs help, Code Review, Done — whatever order the GitHub board puts them in, each column
 full-height and scrolling on its own, with a card per issue **Sloth is on**: the ones it has a run on, and the
 unclaimed ones waiting in pickup. A card someone else moved by hand — no run, or claimed in pickup — is not
 listed, only counted in a `not Sloth's · 3` chip. Beside the counts, **today** and **7 days** say what every run has cost at list price, so spend is in view without going back to the chart. A card is two lines: the number and title, a

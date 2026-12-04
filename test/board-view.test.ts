@@ -53,17 +53,17 @@ const issuesIn = (v: ReturnType<typeof buildBoardView>, role: string) => v.colum
 describe('buildBoardView', () => {
   it('puts Sloth\'s columns in pipeline order whatever order the board is in', () => {
     const ran = (n: number) => session({ id: `s${n}`, target: n, watcher: dir('issue', n) });
-    const v = view([card(1, 'Done', { closed: true }), card(2, 'Approved'), card(3, 'Todo'), card(4, 'In Progress')], [ran(1), ran(2), ran(4)]);
-    expect(names(v)).toEqual(['pickup', 'inProgress', 'needsHelp', 'codeReview', 'approved', 'done']);
+    const v = view([card(1, 'Done', { closed: true }), card(2, 'Code Review'), card(3, 'Todo'), card(4, 'In Progress')], [ran(1), ran(2), ran(4)]);
+    expect(names(v)).toEqual(['pickup', 'inProgress', 'needsHelp', 'codeReview', 'done']);
     expect(issuesIn(v, 'pickup')).toEqual([3]);
     expect(issuesIn(v, 'inProgress')).toEqual([4]);
-    expect(issuesIn(v, 'approved')).toEqual([2]);
+    expect(issuesIn(v, 'codeReview')).toEqual([2]);
     expect(issuesIn(v, 'done')).toEqual([1]);
     expect(v.asOf).toBe(new Date(NOW).toISOString());
   });
 
   it('leaves out a column the config does not have and counts every other status as elsewhere', () => {
-    const columns: ConfigColumns = { ...COLUMNS, needsHelp: { id: '', name: '' }, approved: { id: '', name: '' }, done: { id: '', name: '' } };
+    const columns: ConfigColumns = { ...COLUMNS, needsHelp: { id: '', name: '' }, done: { id: '', name: '' } };
     const v = view([card(1, 'Todo'), card(2, 'Backlog'), card(3, 'Done'), card(4, 'Planning'), card(5, '')], [], [], columns);
     expect(names(v)).toEqual(['pickup', 'inProgress', 'codeReview']);
     // Done is no longer Sloth's, so its card is elsewhere along with Backlog, Planning and the card with no status.
@@ -86,17 +86,17 @@ describe('buildBoardView', () => {
     // A human's final review still shows: Sloth reviewed it.
     const final = session({ id: 'final', kind: 'sloth:review', target: 90, watcher: dir('approved', 90, { issue: 5 }) });
     const v = view(
-      [card(1, 'Todo'), card(2, 'In Progress'), card(3, 'In Progress'), card(4, 'Code Review'), card(5, 'Approved', { assignees: ['bob'] }), card(6, 'Todo', { labels: ['Sloth: skip'] }), card(7, 'Done')],
+      [card(1, 'Todo'), card(2, 'In Progress'), card(3, 'In Progress'), card(4, 'Code Review'), card(5, 'Done', { assignees: ['bob'] }), card(6, 'Todo', { labels: ['Sloth: skip'] }), card(7, 'Done'), card(8, 'Approved')],
       [ran, final],
     );
     expect(issuesIn(v, 'pickup')).toEqual([1]);
     expect(issuesIn(v, 'inProgress')).toEqual([2]);
     expect(issuesIn(v, 'codeReview')).toEqual([]);
-    expect(issuesIn(v, 'approved')).toEqual([5]);
-    expect(issuesIn(v, 'done')).toEqual([]);
+    expect(issuesIn(v, 'done')).toEqual([5]);
     // #3, #4, #7 moved by hand with no run; #6 labelled Sloth: skip in pickup, so not Sloth's to take.
     expect(v.others).toBe(4);
-    expect(v.elsewhere).toBe(0);
+    // Approved is a column people run by hand: Sloth has no role for it, so its card is simply elsewhere.
+    expect(v.elsewhere).toBe(1);
   });
 
   it('takes the newest run on the issue — an implement run over an older review, a review over an older implement', () => {
@@ -170,7 +170,7 @@ describe('why nothing is happening — the per-card hold', () => {
   const dead = (n: number, over: Partial<WatcherSession> = {}) => session({ id: `s${n}`, target: n, status: 'done', watcher: dir('issue', n, over) });
 
   it('says nothing about a card a session is live on, wherever it sits', () => {
-    const v = view([card(1, 'In Progress'), card(2, 'Approved')], [live(1), live(2)], [], COLUMNS, [], { paused: true, slotsFull: true });
+    const v = view([card(1, 'In Progress'), card(2, 'Sloth needs help')], [live(1), live(2)], [], COLUMNS, [], { paused: true, slotsFull: true });
     expect(holds(v)).toEqual({ 1: undefined, 2: undefined });
   });
 
@@ -200,12 +200,12 @@ describe('why nothing is happening — the per-card hold', () => {
   });
 
   it('leaves the columns Sloth would not start anything from out of the global reasons', () => {
-    const v = view([card(1, 'Code Review'), card(2, 'Approved'), card(3, 'Done')], [dead(1), dead(2), dead(3)], [], COLUMNS, [], {
+    const v = view([card(1, 'Code Review'), card(3, 'Done')], [dead(1), dead(3)], [], COLUMNS, [], {
       paused: true,
       slotsFull: true,
       machine: 'machine busy: nothing left',
     });
-    expect(holds(v)).toEqual({ 1: undefined, 2: undefined, 3: undefined });
+    expect(holds(v)).toEqual({ 1: undefined, 3: undefined });
   });
 
   it('answers with the card\'s own reason before the loop\'s — a give-up, then the skip label', () => {

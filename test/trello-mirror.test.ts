@@ -24,7 +24,6 @@ const LISTS = {
   inProgress: { id: 'l-wip', name: 'In Progress' },
   needsHelp: { id: 'l-help', name: 'Sloth needs help' },
   codeReview: { id: 'l-review', name: 'Code Review' },
-  approved: { id: 'l-approved', name: 'Approved' },
   qa: { id: '', name: '' },
   done: { id: 'l-done', name: 'Done' },
 };

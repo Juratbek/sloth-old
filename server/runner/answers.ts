@@ -63,7 +63,7 @@ async function answerOn(issue: IssueRef): Promise<Answer | undefined> {
  *
  * A card is parked in place — a `blocked` marker, the card left where it stood — whenever the move to
  * needs-help was refused or there is no needs-help column, and `park` is called with the card in Code
- * Review (a review given up or stopped) and in Approved (a PR closed unmerged) as well as In Progress.
+ * Review (a review given up or stopped, a PR closed unmerged) as well as In Progress.
  * Only In Progress used to be scanned for the marker, so a review given up on a board with no needs-help
  * column left its card in Code Review for good: nothing looked there again, and the park comment's promise
  * that answering in the thread continues the work was not kept. Every column a card can be parked in is
@@ -82,7 +82,7 @@ export async function answered(board: BoardItem[]): Promise<void> {
   for (const issue of parked) {
     if (issueAlive(issue)) continue;
     // One actor owns a card at a time. Only In Progress used to be scanned, and trigger 4 never looks
-    // there; now that a blocked card in Code Review or Approved is scanned too, its PR may have a review
+    // there; now that a blocked card in Code Review is scanned too, its PR may have a review
     // reading the very branch a session started here would push to — and the verdict would land on a head
     // that had moved under it, and move the card by it. The next tick, with the review over, relaunches:
     // trigger 6 re-reads the whole thread every time, so nothing is lost by waiting.

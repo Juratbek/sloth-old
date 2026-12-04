@@ -46,20 +46,21 @@ describe('answered', () => {
   });
 
   it('covers a card blocked in place in every column a card is parked in, and leaves the pickup column to a start-over', async () => {
-    // `park` is called with the card in Code Review (a review given up or stopped) and in Approved (a PR
-    // closed unmerged) too, and blocks it where it stands when the needs-help move is refused or there is
-    // no such column. Only In Progress used to be scanned, so those cards sat there for ever and answering
+    // `park` is called with the card in Code Review (a review given up or stopped, a PR closed unmerged)
+    // too, and blocks it where it stands when the needs-help move is refused or there is no such column. Only In Progress used to be scanned, so those cards sat there for ever and answering
     // in the thread did nothing, although the park comment said it would. The same comment offers moving
     // the card back to the pickup column as the way to *start over*, so trigger 6 leaves that column alone:
     // relaunching from here would continue the dead run — its handoff kept, its hours booked as continued.
-    for (const n of [8, 9, 10]) makeSession('issue', n, { blocked: '1' });
-    onGh(/issues\/(8|9|10)\/comments/, tsv([[1, 'jurat', true], [2, 'bob', false]]));
-    await answered([card(8, COLUMNS.codeReview.name), card(9, COLUMNS.approved.name), card(10, COLUMNS.pickup.name)]);
-    expect(spawned.map((s) => s.options.env.SLOTH_ISSUE).sort()).toEqual(['8', '9']);
+    // And a card a person has since put in Done, or in a column of their own (Approved), is theirs: an
+    // answer in its thread relaunches nothing.
+    for (const n of [8, 9, 10, 11]) makeSession('issue', n, { blocked: '1' });
+    onGh(/issues\/(8|9|10|11)\/comments/, tsv([[1, 'jurat', true], [2, 'bob', false]]));
+    await answered([card(8, COLUMNS.codeReview.name), card(9, 'Approved'), card(10, COLUMNS.pickup.name), card(11, COLUMNS.done.name)]);
+    expect(spawned.map((s) => s.options.env.SLOTH_ISSUE).sort()).toEqual(['8']);
   });
 
   it('waits for a review that is still reading the card’s PR before relaunching on an answer', async () => {
-    // Scanning Code Review and Approved for a blocked card put trigger 6 where trigger 4 also works, and
+    // Scanning Code Review for a blocked card put trigger 6 where trigger 4 also works, and
     // `launch` has no live-review check of its own: both could fire on one card in one tick, and the
     // session would push a new head while the reviewer posted its verdict on the old one — and moved the
     // card by it. Nothing is lost by waiting: trigger 6 re-reads the whole thread every tick.

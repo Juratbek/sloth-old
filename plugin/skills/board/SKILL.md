@@ -28,10 +28,9 @@ calls below do not apply there, and `SLOTH_BOARD_API` replaces them).
 | `SLOTH_COL_IN_PROGRESS_ID` / `_NAME` | Claimed / being worked on |
 | `SLOTH_COL_NEEDS_HELP_ID` / `_NAME` | Parked, waiting for a human (may be empty) |
 | `SLOTH_COL_CODE_REVIEW_ID` / `_NAME` | Handed over: the server runs `/sloth:review <pr> final` on every card here |
-| `SLOTH_COL_APPROVED_ID` / `_NAME` | Passed that review; a human tests it here. Only a passing `/sloth:review … final` moves a card in (may be empty) |
 | `SLOTH_COL_QA_ID` / `_NAME` | The merged fixes the daily QA sweep tests on the QA branch (`/sloth:qa`); the server moves a card out on the verdict, a session never does (may be empty) |
-| `SLOTH_COL_DONE_ID` / `_NAME` | Where a closed issue's card ends up, and a card that passed the QA sweep — the server moves it; a session never needs to (may be empty) |
-| `SLOTH_COLUMNS` | **Every** Status column on the board, in board order: JSON `[{"id","name"}]` — the seven above and all the others (Planning, Backlog…) |
+| `SLOTH_COL_DONE_ID` / `_NAME` | The end of the flow: where a passing `/sloth:review … final` moves a card, where a closed issue's card ends up, and a card that passed the QA sweep (may be empty) |
+| `SLOTH_COLUMNS` | **Every** Status column on the board, in board order: JSON `[{"id","name"}]` — the six above and all the others (Approved, Planning, Backlog…) |
 
 ```bash
 OWNER=${SLOTH_REPO%%/*}; NAME=${SLOTH_REPO##*/}
@@ -111,8 +110,13 @@ OPT=$(jq -r --arg n "Planning" '.[] | select(.name | ascii_downcase == ($n | asc
 
 Empty `OPT` → the column does not exist (or `SLOTH_COLUMNS` is empty; then fall back to the field-list
 lookup below with that name). Never create a column; say in the thread which columns exist and stop.
-The only column a session never moves a card **into** on its own is `$SLOTH_COL_APPROVED_NAME` — a card gets
-there one way, a passing `/sloth:review … final`.
+The only column a session never moves a card **into** on its own is `$SLOTH_COL_DONE_NAME` — a card gets
+there by a passing `/sloth:review … final`, or by the server once its issue is closed.
+
+**A card outside Sloth's columns is a person's.** `$SLOTH_COL_DONE_NAME`, and every column that is none of
+the six above — an Approved column a team tests from, Backlog, Planning — are run by people: a session never
+moves a card **out of** one of them on its own account, whatever it finds on the PR or the branch. The one
+thing that moves such a card is a person's explicit order in the thread.
 
 ## Re-derive an option id by column name
 

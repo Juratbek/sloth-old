@@ -93,8 +93,6 @@ export function sessionEnv(dir: string, target: Target, model: string, chrome: b
     SLOTH_COL_NEEDS_HELP_NAME: col.needsHelp.name,
     SLOTH_COL_CODE_REVIEW_ID: col.codeReview.id,
     SLOTH_COL_CODE_REVIEW_NAME: col.codeReview.name,
-    SLOTH_COL_APPROVED_ID: col.approved.id,
-    SLOTH_COL_APPROVED_NAME: col.approved.name,
     SLOTH_COL_QA_ID: col.qa.id,
     SLOTH_COL_QA_NAME: col.qa.name,
     SLOTH_COL_DONE_ID: col.done.id,
