@@ -140,6 +140,7 @@ export async function launch(issue: IssueRef, order?: string): Promise<boolean> 
   fs.mkdirSync(path.join(dir, 'inbox'), { recursive: true });
   remove(path.join(dir, 'state.json'));
   remove(path.join(dir, 'blocked'));
+  remove(path.join(dir, 'stopped'));
   // `handoff.md` stays on purpose: it is the dead run's note to the run launched here, and a retry that
   // reads it continues where the last one stopped instead of re-deriving everything. A fresh start —
   // pickup, a QA fail — removes it before calling launch.

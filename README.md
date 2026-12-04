@@ -57,6 +57,9 @@ rides the 5-minute poll (`GET /api/health`, `POST /api/health/check`).
   such a card, never reviews or relaunches it and never comments on it, whatever happens on its branch;
   a push or a red check after the pass is yours to see. The ways back in are yours too: move the card to
   Code Review for a review or to the watched column to start over, or order Sloth with an `@sloth` comment.
+  That holds for a card Sloth is still on: move it out of those columns, or label it `Sloth: skip`, and the
+  session on it is ended on the next board read — at once when it was waiting for an answer — with no
+  comment and the card left where you put it.
   Row numbers are kept from before this rule, which is why there is no row 5 — it was a comment on passed cards.
 - **The `Sloth: skip` label keeps Sloth off a card.** Put it on an issue and Sloth leaves it alone in
   any column — no pickup, no relaunch, no fixing its checks; take it off and the card is Sloth's again.
@@ -107,10 +110,12 @@ rides the 5-minute poll (`GET /api/health`, `POST /api/health/check`).
   goes first. Its budget clock stands still meanwhile. Not on Windows, which has no SIGSTOP. A session past
   `budgetMinutes + 5` — counted from the moment Sloth started it, not from the step it says it is on,
   which a session rewrites every few minutes; the time it spent parked waiting for an answer does not count,
-  and once the answer is in it has 30 minutes at least — is killed, cleaned up, and its card parked; **stop** in a live session's header
-  does the same on demand. A review that is stopped or killed this way is not repeated for that PR head —
+  and once the answer is in it has 30 minutes at least — is killed, cleaned up, and its card parked. A review that is killed this way is not repeated for that PR head —
   nothing would ever review it again, so the issue behind the PR is parked rather than left in Code Review
-  with no verdict and nobody on it. **End** on a parked
+  with no verdict and nobody on it. **Stop** in a live session's header kills and cleans up the same way
+  but touches nothing else: no comment, and the card stays in the column it is in. Sloth leaves a card you
+  stopped alone until you move it to the watched column, order it with `@sloth`, or answer on a card in
+  needs help. **End** on a parked
   session whose process is gone cleans it up and takes it off the needs-help list — the card stays put. A Claude usage
   limit pauses the watcher for 30 minutes without costing the card its place. A live session's row and
   header show what it is taking of the machine right now — CPU, memory and, except on macOS, the disk it

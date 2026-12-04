@@ -10,7 +10,7 @@ import { isDry, log, remove, write } from './log';
 import { APPROVED_LABEL, OWN_BRANCH, headMarker, marker, skipped } from './markers';
 import { exitReport, exitsOf, forgetExits } from './exits';
 import { park } from './run-control';
-import { approvedDir, counter, dirAlive, isBlocked, issueAlive, issueDir, triesOn } from './session-dirs';
+import { approvedDir, counter, dirAlive, isBlocked, isStopped, issueAlive, issueDir, triesOn } from './session-dirs';
 import { launch, launchApproved } from './spawn';
 import { freeIn } from './board';
 
@@ -19,7 +19,7 @@ import { freeIn } from './board';
  * one (2) and the pickup column (1). What becomes of a run once it is going — parking, stopping, reaping —
  * is `run-control.ts`, re-exported here so the names every caller and every test already knows keep working.
  */
-export { park, pausedUntil, reap, stop } from './run-control';
+export { park, pausedUntil, reap, stop, stopByHand } from './run-control';
 
 /**
  * Trigger 4 — the review, and Sloth's first priority: it runs ahead of every other trigger that starts a
@@ -140,7 +140,8 @@ async function heal(card: BoardItem, prs: WiredPr[], pr: number, sha: string, ve
 /** Trigger 2 — In Progress cards with no live session: a reboot or a usage-limit retry, capped. */
 export async function retryStranded(board: BoardItem[]): Promise<void> {
   for (const issue of freeIn(board, cfg().statusField.columns.inProgress.name)) {
-    if (issueAlive(issue) || isBlocked(issueDir(issue))) continue;
+    // Blocked is a card parked in place; stopped is one a person stopped from the monitor. Neither is stranded.
+    if (issueAlive(issue) || isBlocked(issueDir(issue)) || isStopped(issueDir(issue))) continue;
     const dir = issueDir(issue);
     const retries = counter(dir, 'retries');
     if (retries >= cfg().maxRetries) {

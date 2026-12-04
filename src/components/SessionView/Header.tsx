@@ -54,7 +54,7 @@ function PreviewLine({ issue, preview }: { issue: IssueRef; preview: NonNullable
   );
 }
 
-/** Ends a run: a live one is killed (an issue's card lands in needs-help); a parked one whose process is gone leaves needs-help. */
+/** Ends a run: a live one is killed and its card left where it is; a parked one whose process is gone leaves needs-help. */
 function StopButton({ s }: { s: SessionDetail }) {
   const stop = useStopSession();
   const w = s.watcher;
@@ -62,7 +62,7 @@ function StopButton({ s }: { s: SessionDetail }) {
   const issue = w.kind === 'issue';
   const text = s.live
     ? issue
-      ? { ask: `Stop ${w.name}? Its card goes to needs-help; a reply on the issue starts it again.`, hint: 'Kills the session and its servers, removes the worktree and parks the card in needs-help. The branch and PR stay.' }
+      ? { ask: `Stop ${w.name}? Its card stays where it is and Sloth leaves it alone.`, hint: 'Kills the session and its servers and removes the worktree. The card is not moved and nothing is posted on the issue; the branch and PR stay. Move the card back to the pickup column to start it again.' }
       : { ask: `Stop ${w.name}?`, hint: 'Kills the review. This PR head is not reviewed again; the next push gets a fresh review.' }
     : {
         ask: `End the parked run ${w.name}? It leaves Needs help; the card stays parked until someone answers on the issue.`,
