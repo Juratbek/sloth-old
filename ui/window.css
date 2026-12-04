@@ -1,0 +1,8 @@
+/*
+ * What Sloth's window changes on T3 Code's page, outside the settings: whose name it carries, and — the
+ * window having no title bar, as T3 Code's own app has none — where it can be dragged by.
+ */
+
+/* The name beside the sidebar's button: Sloth's, in place of T3 Code's mark and word. */
+a[aria-label='T3 Code home'] > span > * { display: none; }
+a[aria-label='T3 Code home'] > span::after { content: 'Sloth'; font-weight: 600; }
