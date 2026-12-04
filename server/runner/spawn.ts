@@ -83,7 +83,9 @@ export function start(bookDir: string, sessionDir: string, prompt: string, targe
   // No browser at all unless one was asked for and this machine has Chrome: the session then knows it has none.
   const mcp = chrome ? mcpConfig(bookDir, path.join(sessionDir, 'screenshots')) : undefined;
   // One header per run: the log keeps every attempt, and `lastRun` finds where the newest one begins.
-  fs.appendFileSync(logFile, runHeader(model));
+  // An alias held to a version says so: `latest-models.ts` reads what the bare alias ran as off these.
+  const version = c.modelVersions[model];
+  fs.appendFileSync(logFile, runHeader(version ? `${model} (${version})` : model));
   const fd = fs.openSync(logFile, 'a');
   const child = spawn(
     'claude',

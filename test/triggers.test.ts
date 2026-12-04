@@ -80,6 +80,18 @@ describe('pickup (trigger 1)', () => {
     expect(s.args[s.args.indexOf('--model') + 1]).toBe('opus');
     expect(s.options.env.SLOTH_ORCHESTRATOR).toBe('0');
   });
+  it('holds a family to the configured version: the alias goes to Claude Code as it is, the version beside it', async () => {
+    configure({ modelVersions: { fable: 'claude-fable-5-1', opus: 'claude-opus-5' } });
+    onGh(/project item-add/, 'ITEM');
+    await pickup([card(5, 'Todo')]);
+    const [s] = spawned;
+    expect(s.args[s.args.indexOf('--model') + 1]).toBe('fable');
+    expect(s.options.env.ANTHROPIC_DEFAULT_FABLE_MODEL).toBe('claude-fable-5-1');
+    // The implementor subagent is asked for as `opus` — the only way a subagent can be — and runs as Opus 5.
+    expect(s.options.env.SLOTH_IMPLEMENTOR_MODEL).toBe('opus');
+    expect(s.options.env.ANTHROPIC_DEFAULT_OPUS_MODEL).toBe('claude-opus-5');
+    expect(read(path.join(sessionDir('issue', 5), 'run.log'))).toMatch(/ · fable \(claude-fable-5-1\) ===\n$/);
+  });
   it('starts an orchestrator on its own model and names the implementor model', async () => {
     configure({ orchestrator: true, models: { orchestrator: 'fable', implement: 'sonnet' } });
     onGh(/project item-add/, 'ITEM');

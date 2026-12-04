@@ -1,8 +1,14 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { modelChoices, providerEnv, providerOf } from '../server/models';
+import fs from 'node:fs';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { latestModels } from '../server/latest-models';
+import { modelChoices, providerEnv, providerOf, versionEnv } from '../server/models';
+import { transcriptFile } from '../server/repos';
+import { lastHeader, runHeader } from '../server/runner/exits';
+import { runsAs } from '../src/settings/ui';
 import { costOf, priceOf } from '../server/pricing';
 import { sessionEnv } from '../server/runner/session-env';
-import { configure, root } from './harness';
+import { configure, makeSession, root, wipe } from './harness';
 
 const withKey = { SLOTH_ZAI_TOKEN: 'zai-key' } as NodeJS.ProcessEnv;
 const withoutKey = {} as NodeJS.ProcessEnv;
@@ -99,5 +105,94 @@ describe('a session started on another provider', () => {
   it('is not pointed anywhere without the provider’s key — it runs as it always did', () => {
     configure();
     expect(sessionEnv(root(), { issue: 1 }, 'glm-5.3-flash', false).ANTHROPIC_BASE_URL).toBeUndefined();
+  });
+});
+
+describe('the version an alias is held to', () => {
+  it('names the variable Claude Code reads for that alias, and none for an alias left at the latest', () => {
+    expect(versionEnv({ opus: 'claude-opus-5' })).toEqual({ ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-opus-5' });
+    expect(versionEnv({ opus: '', fable: 'claude-fable-5-1' })).toEqual({ ANTHROPIC_DEFAULT_FABLE_MODEL: 'claude-fable-5-1' });
+    expect(versionEnv({})).toEqual({});
+  });
+  it('holds nothing that is not a family with versions', () => {
+    expect(versionEnv({ 'glm-5.3': 'glm-5.3-flash', nonsense: 'x' })).toEqual({});
+  });
+  it('reaches the session and its subagents through the environment, the alias itself unchanged', () => {
+    configure({ modelVersions: { opus: 'claude-opus-5' } });
+    const env = sessionEnv(root(), { issue: 1 }, 'opus', false);
+    expect(env.ANTHROPIC_DEFAULT_OPUS_MODEL).toBe('claude-opus-5');
+    expect(env.SLOTH_MODEL).toBe('opus');
+    expect(env.SLOTH_TESTER_MODEL).toBe('opus');
+    expect(env.ANTHROPIC_DEFAULT_FABLE_MODEL).toBeUndefined();
+  });
+  it('gives way to another provider’s own mapping of the aliases', () => {
+    configure({ modelVersions: { opus: 'claude-opus-5' } });
+    process.env.SLOTH_ZAI_TOKEN = 'zai-key';
+    try {
+      expect(sessionEnv(root(), { issue: 1 }, 'glm-5.3', false).ANTHROPIC_DEFAULT_OPUS_MODEL).toBe('glm-5.3');
+    } finally {
+      delete process.env.SLOTH_ZAI_TOKEN;
+    }
+  });
+  it('is dropped from a saved config when it names no family, and refused when it is not one id', () => {
+    expect(configure({ modelVersions: { opus: ' claude-opus-5 ', other: 'x', sonnet: '' } }).modelVersions).toEqual({ opus: 'claude-opus-5' });
+    expect(() => configure({ modelVersions: { opus: 'claude-opus-5 --flag' } })).toThrow(/modelVersions\.opus/);
+  });
+});
+
+describe('what an alias runs as', () => {
+  const opus = () => modelChoices(withoutKey, { opus: 'claude-opus-5-5' }).find((c) => c.id === 'opus')!;
+
+  it('is the version it is held to', () => {
+    expect(runsAs(opus(), 'claude-opus-5')).toBe('Opus 5');
+    // An id the table has not met is still shown as what it is rather than as the bare family.
+    expect(runsAs(opus(), 'claude-opus-6')).toBe('opus 6');
+  });
+  it('is the version it was last seen to run as while left at the latest', () => {
+    expect(runsAs(opus())).toBe('Opus 5.5 (latest)');
+  });
+  it('says only "latest" before any run has shown which that is', () => {
+    expect(runsAs(modelChoices(withoutKey).find((c) => c.id === 'opus')!)).toBe('Opus (latest)');
+  });
+  it('leaves a model that is one model already as it is named', () => {
+    expect(runsAs(modelChoices(withoutKey).find((c) => c.id === 'glm-5.3')!)).toBe('GLM-5.3');
+  });
+});
+
+describe('the run header', () => {
+  it('gives back when the newest run began and what it was started on', () => {
+    const log = `${runHeader('fable')}first\n=== sloth run 2026-12-04T10:00:00.000Z · opus (claude-opus-5) ===\nsecond\n`;
+    expect(lastHeader(log)).toEqual({ at: '2026-12-04T10:00:00.000Z', model: 'opus (claude-opus-5)' });
+    expect(lastHeader('no header here')).toBeUndefined();
+    expect(lastHeader(undefined)).toBeUndefined();
+  });
+});
+
+describe('latestModels', () => {
+  beforeEach(wipe);
+  const turn = (model: string) =>
+    JSON.stringify({ type: 'assistant', uuid: `u-${model}`, requestId: `r-${model}`, timestamp: '2026-12-04T10:00:01.000Z', message: { model, usage: { input_tokens: 10, output_tokens: 5 }, content: [] } });
+  /** A finished run: its directory with the header it was started under, and the transcript Claude Code left. */
+  const ran = (n: number, at: string, startedOn: string, models: string[]) => {
+    makeSession('issue', n, { 'run.log': `=== sloth run ${at} · ${startedOn} ===\n`, session_id: `s-${n}` });
+    const file = transcriptFile(`s-${n}`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `${models.map(turn).join('\n')}\n`);
+  };
+
+  it('reads each alias off the newest run started on it, past the small model a session spends beside its own', () => {
+    configure();
+    ran(1, '2026-12-01T10:00:00.000Z', 'opus', ['claude-opus-5']);
+    ran(2, '2026-12-03T10:00:00.000Z', 'opus', ['claude-haiku-5-5', 'claude-opus-5-5']);
+    ran(3, '2026-12-02T10:00:00.000Z', 'fable', ['claude-fable-5-2']);
+    expect(latestModels()).toEqual({ opus: 'claude-opus-5-5', fable: 'claude-fable-5-2' });
+  });
+  it('learns nothing from a run that was held to a version, or from one whose transcript is gone', () => {
+    configure();
+    // Their own numbers: a transcript is only ever appended to, and the digest of one is kept between reads.
+    ran(11, '2026-12-01T10:00:00.000Z', 'opus', ['claude-opus-5-5']);
+    ran(12, '2026-12-03T10:00:00.000Z', 'opus (claude-opus-5)', ['claude-opus-5']);
+    makeSession('issue', 13, { 'run.log': '=== sloth run 2026-12-04T10:00:00.000Z · opus ===\n', session_id: 's-missing' });
+    expect(latestModels()).toEqual({ opus: 'claude-opus-5-5' });
   });
 });

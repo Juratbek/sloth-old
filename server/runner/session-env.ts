@@ -2,7 +2,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { cfg } from '../config';
 import { EXTRA_DIRS } from '../install';
-import { providerEnv } from '../models';
+import { providerEnv, versionEnv } from '../models';
 import { primaryRepo, repoRoot, repos } from '../repos';
 import { requiredStack } from '../stack-detect';
 import { ASSETS_BRANCH } from './browser';
@@ -60,6 +60,9 @@ export function sessionEnv(dir: string, target: Target, model: string, chrome: b
   return {
     ...process.env,
     PATH: [...new Set([...(process.env.PATH ?? '').split(path.delimiter), ...PATH_EXTRA])].filter(Boolean).join(path.delimiter),
+    // The version each alias is held to, for this session and its subagents alike. Before the routing:
+    // another provider maps the same aliases onto its own models, and there its mapping is the one that works.
+    ...versionEnv(c.modelVersions),
     // A model that is not Anthropic's is reached by pointing Claude Code at its provider (`models.ts`);
     // for Anthropic's own this is empty and the session keeps the machine's Claude Code credentials.
     ...providerEnv(model, process.env),

@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { handleBoardApi, isBoardApi } from './board-api';
 import { cfg } from './config';
 import { install } from './install';
+import { latestModels } from './latest-models';
 import { modelChoices } from './models';
 import { remoteLink, rotateToken, startTunnel } from './remote';
 import { serviceStatus } from './service';
@@ -112,6 +113,7 @@ export async function handleSettings(p: string, url: URL, req: IncomingMessage, 
     return json(res, await versionInfo());
   }
   // /api/models — which models the settings picker may offer: a provider is only on if its key is in
-  // the environment this Sloth runs in, which only the machine itself can be asked about.
-  return json(res, modelChoices(process.env));
+  // the environment this Sloth runs in, which only the machine itself can be asked about — and, for an
+  // alias, the version it was last seen to run as.
+  return json(res, modelChoices(process.env, latestModels()));
 }

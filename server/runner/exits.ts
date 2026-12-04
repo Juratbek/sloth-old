@@ -9,6 +9,14 @@ import { stateOf } from './session-dirs';
 const HEADER = '=== sloth run ';
 export const runHeader = (model: string): string => `${HEADER}${new Date().toISOString()} · ${model} ===\n`;
 
+/** The newest header of a log: when that run began and the model it was started on, as `runHeader` was given it. */
+export function lastHeader(runLog: string | undefined): { at: string; model: string } | undefined {
+  const at = runLog?.lastIndexOf(HEADER) ?? -1;
+  if (!runLog || at < 0) return undefined;
+  const m = /^(\S+) · (.+) ===$/.exec(runLog.slice(at + HEADER.length).split('\n', 1)[0].trimEnd());
+  return m ? { at: m[1], model: m[2] } : undefined;
+}
+
 /** The output of the newest run in a log: what follows the last header, or the whole log from before headers existed. */
 export function lastRun(runLog: string | undefined): string {
   if (!runLog) return '';

@@ -34,6 +34,17 @@ export interface ModelOption {
   id: string;
   name: string;
   hint?: string;
+  /**
+   * The versions an alias can be held to, newest first, as full model ids. Only an alias has them: left
+   * alone it is whichever version Claude Code calls the latest, and that moves when Claude Code updates.
+   */
+  versions?: ModelVersion[];
+}
+
+/** One version of a family: the id Claude Code runs and the name a person calls it. */
+export interface ModelVersion {
+  id: string;
+  name: string;
 }
 
 export interface Provider {
@@ -70,10 +81,43 @@ export const PROVIDERS: Provider[] = [
     docsUrl: 'https://docs.claude.com/en/docs/claude-code',
     env: {},
     models: [
-      { id: 'fable', name: 'Fable', hint: 'most capable' },
-      { id: 'opus', name: 'Opus' },
-      { id: 'sonnet', name: 'Sonnet' },
-      { id: 'haiku', name: 'Haiku', hint: 'fastest and cheapest' },
+      {
+        id: 'fable',
+        name: 'Fable',
+        hint: 'most capable',
+        versions: [
+          { id: 'claude-fable-5-2', name: 'Fable 5.2' },
+          { id: 'claude-fable-5-1', name: 'Fable 5.1' },
+          { id: 'claude-fable-5', name: 'Fable 5' },
+        ],
+      },
+      {
+        id: 'opus',
+        name: 'Opus',
+        versions: [
+          { id: 'claude-opus-5-5', name: 'Opus 5.5' },
+          { id: 'claude-opus-5', name: 'Opus 5' },
+          { id: 'claude-opus-4-8', name: 'Opus 4.8' },
+        ],
+      },
+      {
+        id: 'sonnet',
+        name: 'Sonnet',
+        versions: [
+          { id: 'claude-sonnet-5-5', name: 'Sonnet 5.5' },
+          { id: 'claude-sonnet-5', name: 'Sonnet 5' },
+          { id: 'claude-sonnet-4-6', name: 'Sonnet 4.6' },
+        ],
+      },
+      {
+        id: 'haiku',
+        name: 'Haiku',
+        hint: 'fastest and cheapest',
+        versions: [
+          { id: 'claude-haiku-5-5', name: 'Haiku 5.5' },
+          { id: 'claude-haiku-4-5', name: 'Haiku 4.5' },
+        ],
+      },
     ],
     cache: ANTHROPIC_CACHE,
     // The specific families sit above the broad `opus` / `sonnet` / `haiku` fallbacks.
@@ -136,8 +180,24 @@ export function providerOf(model: string): Provider | undefined {
 /** Whether this machine's environment can reach the provider at all — Anthropic, needing no key of its own, always can. */
 export const providerReady = (p: Provider, env: NodeJS.ProcessEnv): boolean => !p.tokenEnv || !!env[p.tokenEnv]?.trim();
 
+/** The aliases that have versions to choose between — the families of the provider Claude Code speaks to unasked. */
+export const FAMILIES: ModelOption[] = PROVIDERS.flatMap((p) => p.models.filter((m) => m.versions?.length));
+
+/**
+ * The environment that holds an alias to one version. Claude Code reads `ANTHROPIC_DEFAULT_<ALIAS>_MODEL`
+ * for what `opus` means, for the session's own `--model` and for every subagent alike — and a subagent can
+ * only be asked for by alias (the Agent tool takes `opus`, never `claude-opus-5`), which is why a version
+ * is chosen per family and not per agent. An alias left at the latest gets no variable at all.
+ */
+export function versionEnv(versions: Record<string, string>): NodeJS.ProcessEnv {
+  const pinned = FAMILIES.filter((f) => versions[f.id]?.trim());
+  return Object.fromEntries(pinned.map((f) => [`ANTHROPIC_DEFAULT_${f.id.toUpperCase()}_MODEL`, versions[f.id].trim()]));
+}
+
 /** One model as the picker shows it: what to save, who serves it, and whether this machine can reach them. */
 export interface ModelChoice extends ModelOption {
+  /** For an alias: the model id it last ran as when left at the latest — read off a real run, absent until one has happened. */
+  latest?: string;
   provider: string;
   providerLabel: string;
   /** False when the provider's key is missing here: the option is still listed, so it can be seen and asked for, but not picked. */
@@ -150,9 +210,12 @@ export interface ModelChoice extends ModelOption {
 export const toChoices = (p: Provider, available: boolean): ModelChoice[] =>
   p.models.map((m) => ({ ...m, provider: p.id, providerLabel: p.label, available, tokenEnv: p.tokenEnv }));
 
-/** Every model Sloth knows, in provider order, judged against the environment Sloth itself is running in. */
-export function modelChoices(env: NodeJS.ProcessEnv): ModelChoice[] {
-  return PROVIDERS.flatMap((p) => toChoices(p, providerReady(p, env)));
+/**
+ * Every model Sloth knows, in provider order, judged against the environment Sloth itself is running in.
+ * `latest` is what each alias was last seen to run as (`latest-models.ts`).
+ */
+export function modelChoices(env: NodeJS.ProcessEnv, latest: Record<string, string> = {}): ModelChoice[] {
+  return PROVIDERS.flatMap((p) => toChoices(p, providerReady(p, env))).map((c) => (latest[c.id] ? { ...c, latest: latest[c.id] } : c));
 }
 
 /**

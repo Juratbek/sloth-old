@@ -4,6 +4,7 @@ import { SLOTH_HOME_LABEL, expandPath } from './env';
 import { legacyRepoOf, reposOf } from './config-repos';
 import { repoName, type RepoConfig } from './repo-types';
 import { AGENT_ROLES, BOARD_PROVIDERS, CONFIG_DEFAULTS, DEFAULT_MODELS, MERGE_METHODS, STACK, WEBHOOK_EVENTS, defaultDirs, type AgentModels, type AgentRole, type BoardProvider, type ColumnRef, type MergeMethod, type QaConfig, type Roles, type SlothConfig, type SmokeConfig, type StackChoice, type StackId, type WebhookEvent } from './config-types';
+import { FAMILIES } from './models';
 import { sameLogin } from './roles';
 
 export { DEFAULT_CONFIG_PATH, expandPath } from './env';
@@ -78,6 +79,15 @@ function models(v: unknown, legacyModel: unknown, legacyApproved: unknown): Agen
   const legacy = (role: AgentRole) => (role === 'final' ? model(legacyApproved, 'approvedModel') : role === 'orchestrator' ? undefined : every);
   const pick = (role: AgentRole) => model(m[role], `models.${role}`) ?? legacy(role) ?? DEFAULT_MODELS[role];
   return Object.fromEntries(AGENT_ROLES.map((role) => [role, pick(role)])) as unknown as AgentModels;
+}
+
+/** The versions the aliases are held to: only a family that has versions, and only an id — it goes into the session's environment. */
+function modelVersions(v: unknown): Record<string, string> {
+  const m = (v ?? {}) as Record<string, unknown>;
+  return Object.fromEntries(FAMILIES.flatMap((f) => {
+    const id = model(m[f.id], `modelVersions.${f.id}`);
+    return id ? [[f.id, id]] : [];
+  }));
 }
 
 /** One of the `gh pr merge` methods, or empty for "a human merges". Anything else is rejected — it goes into argv. */
@@ -214,6 +224,7 @@ export function normalizeConfig(input: unknown): SlothConfig {
     fallbackCommentSeconds: int(b.fallbackCommentSeconds, d.fallbackCommentSeconds, 10),
     machineSeconds: int(b.machineSeconds, d.machineSeconds, 5),
     models: models(b.models, b.model, b.approvedModel),
+    modelVersions: modelVersions(b.modelVersions),
     orchestrator: b.orchestrator !== false,
     chrome: b.chrome !== false,
     // Opt-in: a test-writing subagent is a whole extra agent per card, and it needs a Playwright setup in the project.

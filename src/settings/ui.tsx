@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { SlothConfig } from '../../server/config-types';
+import type { ModelChoice } from '../../server/types';
 import { useModels } from '../hooks/use-models';
+import { modelName } from '../lib/format';
 import { TextInput, inputStyle } from '../setup/ui';
 
 /**
@@ -109,13 +111,44 @@ export function ListInput({
   );
 }
 
+/** A model id as the family names it — "Opus 5.5" — or as close as its id reads for one the table has not met. */
+const versionName = (c: ModelChoice, id: string) => c.versions?.find((v) => v.id === id)?.name ?? modelName(id) ?? id;
+
 /**
- * One agent's model, grouped by the provider that serves it. A provider whose key this machine does not
+ * An alias as it will actually run: the version it is held to, else the one it was last seen to run as
+ * while left at the latest. "Opus" alone never said which Opus.
+ */
+export function runsAs(c: ModelChoice, pinned?: string): string {
+  if (!c.versions?.length) return c.name;
+  if (pinned) return versionName(c, pinned);
+  return c.latest ? `${versionName(c, c.latest)} (latest)` : `${c.name} (latest)`;
+}
+
+/** The version one family is held to, for every agent set to it — empty is "whatever Claude Code calls the latest". */
+export function VersionPicker({ family, value, onChange }: { family: ModelChoice; value: string; onChange: (v: string) => void }) {
+  const versions = family.versions ?? [];
+  return (
+    <select aria-label={`${family.name} version`} value={value} onChange={(e) => onChange(e.target.value)} className={inputStyle}>
+      <option value="">{family.latest ? `Latest — now ${versionName(family, family.latest)}` : 'Latest'}</option>
+      {/* A saved id the table does not list stays selectable, so opening the page cannot rewrite it. */}
+      {value && !versions.some((v) => v.id === value) && <option value={value}>{value}</option>}
+      {versions.map((v) => (
+        <option key={v.id} value={v.id}>
+          {v.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/**
+ * One agent's model, grouped by the provider that serves it. An alias is shown as the version it runs as
+ * (`versions` is what the families are held to). A provider whose key this machine does not
  * have is still listed — greyed out and naming the variable that would turn it on — so a model can be
  * seen before it can be picked. Anything not on the list is typed in as a custom id, which still routes:
  * `server/models.ts` recognises a versioned id by its family.
  */
-export function ModelPicker({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+export function ModelPicker({ value, onChange, label, versions }: { value: string; onChange: (v: string) => void; label: string; versions: Record<string, string> }) {
   const choices = useModels();
   const listed = choices.some((c) => c.id === value);
   const [custom, setCustom] = useState(!listed);
@@ -149,7 +182,7 @@ export function ModelPicker({ value, onChange, label }: { value: string; onChang
               // the page cannot silently rewrite a saved choice.
               .map((c) => (
                 <option key={c.id} value={c.id} disabled={!c.available && c.id !== value}>
-                  {c.name}
+                  {runsAs(c, versions[c.id])}
                   {c.hint ? ` — ${c.hint}` : ''}
                   {c.available ? '' : ` — set ${c.tokenEnv}`}
                 </option>

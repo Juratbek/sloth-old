@@ -1,5 +1,6 @@
 import type { AgentRole } from '../../server/config-types';
-import { ModelPicker, Row, Toggle } from './ui';
+import { useModels } from '../hooks/use-models';
+import { ModelPicker, Row, Toggle, VersionPicker } from './ui';
 import type { SectionProps } from './ui';
 
 /** Sloth's agents, in the order a card meets them. `implement` reads differently with an orchestrator on. */
@@ -48,12 +49,22 @@ const AGENTS: { role: AgentRole; label: string; hint: string; orchestrated?: { l
 
 export function Models({ draft, patch }: SectionProps) {
   const set = (role: AgentRole, m: string) => patch({ models: { ...draft.models, [role]: m } });
+  const versions = draft.modelVersions;
+  // "Latest" is the absence of a version, so the key goes rather than being saved empty.
+  const hold = (family: string, id: string) => {
+    const { [family]: _, ...rest } = versions;
+    patch({ modelVersions: id ? { ...rest, [family]: id } : rest });
+  };
+  // Only the families an agent is actually set to: a version of a model nothing runs on is not a setting.
+  const families = useModels().filter((c) => c.versions?.length && (versions[c.id] || Object.values(draft.models).includes(c.id)));
   return (
     <>
       <p className="py-3 text-xs text-zinc-400">
         Which model each of Sloth's agents runs on: a Claude Code alias or a full model id, passed as <code>--model</code>. A change
         applies to sessions started after the save; running ones keep theirs. Models from a provider other than Anthropic appear once
-        that provider's key is in the environment Sloth was started with — the greyed-out entries name the variable to set.
+        that provider's key is in the environment Sloth was started with — the greyed-out entries name the variable to set. Each
+        agent shows the exact version it runs as; which version that is, is chosen once per family at the bottom of this page —
+        Claude Code takes a subagent's model by family name only, so two agents cannot run two versions of one family.
       </p>
       <Row
         label="Orchestrator"
@@ -63,17 +74,26 @@ export function Models({ draft, patch }: SectionProps) {
       </Row>
       {draft.orchestrator && (
         <Row label="Orchestrator model" hint="The model the implement session itself runs on while the orchestrator is on.">
-          <ModelPicker label="Orchestrator model" value={draft.models.orchestrator} onChange={(m) => set('orchestrator', m)} />
+          <ModelPicker label="Orchestrator model" value={draft.models.orchestrator} onChange={(m) => set('orchestrator', m)} versions={versions} />
         </Row>
       )}
       {AGENTS.map(({ role, label, hint, orchestrated }) => {
         const shown = draft.orchestrator && orchestrated ? orchestrated : { label, hint };
         return (
           <Row key={role} label={shown.label} hint={shown.hint}>
-            <ModelPicker label={`${shown.label} model`} value={draft.models[role]} onChange={(m) => set(role, m)} />
+            <ModelPicker label={`${shown.label} model`} value={draft.models[role]} onChange={(m) => set(role, m)} versions={versions} />
           </Row>
         );
       })}
+      {families.map((f) => (
+        <Row
+          key={f.id}
+          label={`${f.name} version`}
+          hint={`Which ${f.name} every agent set to ${f.name} runs on. Latest follows Claude Code's own choice as it updates; a version holds it there.`}
+        >
+          <VersionPicker family={f} value={versions[f.id] ?? ''} onChange={(id) => hold(f.id, id)} />
+        </Row>
+      ))}
     </>
   );
 }

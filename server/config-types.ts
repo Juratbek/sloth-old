@@ -123,6 +123,11 @@ export interface SlothConfig {
   /** One model per agent; a config from before this had `model` for every session and `approvedModel` for the final review. */
   models: AgentModels;
   /**
+   * The version an alias is held to, by alias: `{ opus: 'claude-opus-5' }`. An alias that is not here runs
+   * as whatever Claude Code calls the latest. One per family, not per agent (`models.ts` `versionEnv`).
+   */
+  modelVersions: Record<string, string>;
+  /**
    * Run implement sessions as an orchestrator on `models.orchestrator` that delegates every code change to an
    * implementor subagent on `models.implement` (the default); off, the session on `models.implement` writes the
    * code itself. Either way the tester and the reviewer are subagents on their own models.
@@ -241,6 +246,7 @@ export const CONFIG_DEFAULTS = {
   fallbackCommentSeconds: 30,
   machineSeconds: 15,
   models: DEFAULT_MODELS,
+  modelVersions: {},
   orchestrator: true,
   chrome: true,
   e2e: false,
