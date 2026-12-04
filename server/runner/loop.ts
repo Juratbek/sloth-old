@@ -18,7 +18,7 @@ import { qaSweep, qaVerdicts } from './qa';
 import { smokeTick, smokeVerdicts } from './smoke';
 import { prune } from './retention';
 import { answered } from './answers';
-import { pausedUntil, reap } from './run-control';
+import { pausedUntil, reap, taken } from './run-control';
 import { checkCopy } from './hours-copy';
 import { pickup, retryStranded, reviews } from './triggers';
 import { healthTick } from '../health';
@@ -156,6 +156,7 @@ async function tickSteps({ board = false, comments: wantComments = false }: Tick
     if (!items) return;
     // The home panel's board view mirrors this one read — a dry run reads the board too, and reading is harmless.
     setSnapshot(items);
+    await step('taken', () => taken(items!)); // first: a run whose card a person took is ended, and its slot is free for this tick
     // Filing a closed issue away is bookkeeping on work that is already over, not new work — and so is
     // moving a card on the verdict its QA test left behind.
     await step('finished', () => finished(items!));

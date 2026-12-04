@@ -190,6 +190,13 @@ export const counter = (dir: string, name: string) => readNumber(path.join(dir, 
 /** How many runs this directory has had on `sha`; 0 when its last one was on another head, since a new head is a new count. */
 export const triesOn = (dir: string, sha: string) => ((readFile(path.join(dir, 'sha')) ?? '').trim() === sha ? counter(dir, 'retries') : 0);
 export const isBlocked = (dir: string) => fs.existsSync(path.join(dir, 'blocked'));
+/**
+ * A person stopped this issue's run from the monitor (`stopByHand`). The card was left where it stood, so
+ * this is all that keeps trigger 2 from starting it again a tick later. Unlike `blocked` it is not a
+ * question waiting for an answer — trigger 6 does not look for it — and it goes with the next `launch`, or
+ * as soon as the card is seen outside In Progress (`taken`, in `run-control.ts`).
+ */
+export const isStopped = (dir: string) => fs.existsSync(path.join(dir, 'stopped'));
 
 /**
  * Where a status reply (`/sloth:status`, trigger 3) books its pid and session id. It is not a run

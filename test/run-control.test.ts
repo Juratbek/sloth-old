@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cfg } from '../server/config';
-import { park, pausedUntil, reap, stop } from '../server/runner/run-control';
+import { park, pausedUntil, reap, stop, stopByHand } from '../server/runner/run-control';
+import { retryStranded } from '../server/runner/triggers';
 import { exitsOf } from '../server/runner/exits';
 import { nowSec, setDry } from '../server/runner/log';
 import { called, onGh, resetGh } from './gh-mock';
@@ -83,6 +84,67 @@ describe('stop, on a live issue run', () => {
   it('has nothing to end for a session that was never started', async () => {
     expect(await stop(runRef('issue', 404), 'x', 'y')).toBe(false);
     expect(called(/issue comment/)).toHaveLength(0);
+  });
+});
+
+describe('stopByHand, the monitor’s Stop', () => {
+  it('kills the run and leaves the card and the issue exactly as they are', async () => {
+    const kill = stubKill();
+    try {
+      // The person pressing Stop is looking at the card. It used to be commented on and dragged into
+      // needs-help — out of Done, if that is where they had just put it.
+      const dir = makeSession('issue', 7, {
+        pid: '12345',
+        started: String(nowSec() - 600),
+        retries: '1',
+        'state.json': { state: 'waiting', step: 'Q', note: 'asked what to do' },
+        'run.log': 'asked\n',
+      });
+
+      expect(await stopByHand(runRef('issue', 7), 'stopped from the monitor')).toBe(true);
+
+      expect(exists(dir, 'pid')).toBe(false);
+      expect(called(/issue comment/)).toHaveLength(0);
+      expect(called(/project item-(add|edit)/)).toHaveLength(0);
+      // Over, not a question still open: it leaves the monitor's needs-help list…
+      expect(JSON.parse(read(path.join(dir, 'state.json')))).toMatchObject({ state: 'done', note: 'stopped: stopped from the monitor' });
+      // …it is no crash to count or to report, and trigger 2 is kept off the card.
+      expect(exists(dir, 'retries')).toBe(false);
+      expect(exitsOf(dir)).toEqual([]);
+      expect(exists(dir, 'stopped')).toBe(true);
+      const logged = readLog().join('\n');
+      expect(logged).toMatch(/#7 stopped: stopped from the monitor/);
+      expect(logged).toMatch(/booked issue-7: .* not billable \(stopped\)/);
+    } finally {
+      kill.mockRestore();
+    }
+  });
+
+  it('leaves the card of a stopped review in Code Review, with no comment', async () => {
+    const kill = stubKill();
+    try {
+      makeSession('approved', 30, { pid: '12345', issue: '12', 'state.json': { state: 'working' } });
+      expect(await stopByHand(runRef('approved', 30), 'stopped from the monitor')).toBe(true);
+      expect(exists(sessionDir('approved', 30), 'pid')).toBe(false);
+      expect(called(/issue comment/)).toHaveLength(0);
+      expect(called(/project item-(add|edit)/)).toHaveLength(0);
+    } finally {
+      kill.mockRestore();
+    }
+  });
+
+  it('keeps trigger 2 off the card it left in In Progress, until the mark goes', async () => {
+    // Out of retries, so what trigger 2 would do with the card is park it — no launch needed to see it act.
+    const dir = makeSession('issue', 7, { stopped: '1', retries: '2' });
+    const board = [card(7, COLUMNS.inProgress.name)];
+    onGh(/project item-add/, 'ITEM');
+    await retryStranded(board);
+    expect(called(/issue comment 7/)).toHaveLength(0);
+    expect(readLog()).toEqual([]);
+    // The control: the same card without the mark is a stranded one, and trigger 2 goes for it.
+    fs.rmSync(path.join(dir, 'stopped'));
+    await retryStranded(board);
+    expect(called(/issue comment 7/)).toHaveLength(1);
   });
 });
 

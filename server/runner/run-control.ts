@@ -1,145 +1,38 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { SKIP_LABEL, skipped } from '../board-types';
 import { cfg } from '../config';
-import { label } from '../repos';
-import type { IssueRef } from '../repo-types';
-import { moveCard, reviewVerdict } from './board';
-import { cleanup, cleanupRun, keepWarm } from './cleanup';
 import type { HoursEnding } from '../hours-types';
+import { label } from '../repos';
+import { refKey } from '../repo-types';
+import { reviewVerdict } from './board';
+import type { BoardItem } from './board';
+import { cleanup, cleanupRun, keepWarm } from './cleanup';
+import { workedColumns } from './columns';
+import { exitLine, recordExit } from './exits';
 import { bookRun, budgetOf, KILL_GRACE } from './hours';
-import { exitLine, exitReport, forgetExits, recordExit } from './exits';
-import { comment } from './gh';
-import { killTree } from './kill';
 import { usageLimit } from './limits';
 import { isDry, log, nowSec, readFile, readNumber, remove, write } from './log';
 import { MARKERS, markerFiles, statePath } from './markers';
-import { helpMentions, notify } from './notify';
-import { forgetPause, pausedForDeadline, resumeRun } from './pressure';
-import { dirAlive, dirOf, issueDir, issueOfRun, launchedAt, pidOf, predatesBoot, runDirs, runName, stateOf } from './session-dirs';
+import { notify } from './notify';
+import { forgetPause, pausedForDeadline } from './pressure';
+import { dirAlive, dirOf, isStopped, launchedAt, predatesBoot, runDirs, runName, stateOf } from './session-dirs';
 import type { RunRef } from './session-dirs';
+import { BUDGET_REASON, letGo, stop } from './stop';
 import { ANSWER_MINUTES, answeredAt, forgetWaiting, trackWaiting, waitedForDeadline } from './waiting';
 
 /**
- * A run's life after it has started: parking the card a run could not finish, stopping a run on demand,
- * and the reaping every tick opens with — forgetting the dead, killing the hung, cleaning up what either
- * left behind. `triggers.ts` is about what the *board* asks Sloth to start; this is about what happens to
- * a session once it is Sloth's, and the two only meet at `park`, which every bad ending goes through.
+ * A run's life after it has started: the reaping every tick opens with — forgetting the dead, killing the
+ * hung, cleaning up what either left behind — and the question every board read asks of the runs still
+ * there, whether their card is still Sloth's (`taken`). `triggers.ts` is about what the *board* asks Sloth
+ * to start; this is about what happens to a session once it is Sloth's. How a run is ended, and the `park`
+ * every bad ending goes through, are `stop.ts`, re-exported here under the names every caller knows.
  */
+export { BUDGET_REASON, park, stop, stopByHand } from './stop';
 
 const LIMIT_PAUSE = 30 * 60; // how long the whole watcher sleeps after a usage-limit exit
-/** The reason `reap` stops a hung run with — the one stop the ledger books as `budget` rather than `stopped`. */
-export const BUDGET_REASON = 'hung past the budget';
 
 export const pausedUntil = () => readNumber(statePath('paused_until'));
-
-/**
- * Hands the issue to a human: one comment, then the needs-help column. Every way a run ends badly comes
- * through here — the budget, a stop from the monitor, too many relaunches, a PR closed unmerged — so this
- * is where the `stopped` webhook event is raised. `details` is markdown under the reason — the record of
- * how each run ended (`exits.ts`), so the human learns why without opening the logs; the record is
- * forgotten once it is posted.
- */
-export async function park(issue: IssueRef, reason: string, details = ''): Promise<void> {
-  const c = cfg();
-  const cc = helpMentions();
-  const body = `${c.botPrefix} ${reason} A developer needs to look at it: answer in this thread and Sloth continues, or move the card back to **${c.statusField.columns.pickup.name}** to start over.${details ? `\n\n${details}` : ''}${cc ? `\n\ncc ${cc}` : ''}`;
-  if (isDry()) {
-    log(`dry-run: would park ${label(issue)} — ${reason}`);
-    return;
-  }
-  await comment(issue.repo, issue.number, body);
-  const option = c.statusField.columns.needsHelp.id;
-  // A move GitHub refused leaves the card in In Progress with its count cleared, where trigger 2 picks
-  // it straight back up and parks it again `maxRetries` later — the same comment over and over, and
-  // nothing ever escalating. It is parked where it stands instead, exactly as a board with no needs-help
-  // column is: trigger 2 leaves a blocked card alone, trigger 6 still relaunches it on an answer, and
-  // the marker goes with the next `launch`.
-  if (!option || !(await moveCard(issue, option))) {
-    write(path.join(issueDir(issue), 'blocked'), '1');
-    log(`${label(issue)} parked in place (${option ? 'the card could not be moved' : 'no needs-help column configured'})`);
-  }
-  remove(path.join(issueDir(issue), 'retries'));
-  forgetExits(issueDir(issue));
-  await notify('stopped', { issue, text: `Sloth stopped work on ${label(issue)}: ${reason}` });
-}
-
-/**
- * Ends one session. A live one loses its whole process group — the `claude` run and everything it
- * started — and its pid is forgotten so nothing reaps it twice; an issue's run is then cleaned up and
- * its card parked with `why` as the comment (left in In Progress, trigger 2 would only start it again),
- * a review keeps its "already reviewed this head" marker so the next push gets a fresh one — and, since
- * nothing will ever review that head again, the issue behind the PR is parked rather than left sitting in
- * Code Review with no verdict and nobody on it. A parked issue run whose process is already gone is ended
- * too: cleaned up and marked done, so it leaves the needs-help list; its card stays where it is, and an
- * answer on the issue starts a new run as before. Returns false when there was nothing to end.
- */
-export async function stop(r: RunRef, reason: string, why: string): Promise<boolean> {
-  const dir = dirOf(r);
-  const pid = pidOf(dir);
-  const name = runName(r);
-  const issue: IssueRef = { repo: r.repo, number: r.target };
-  // `dirAlive`, not the bare pid check: a pid file written before the last boot names whatever holds that
-  // number now — an editor, a shell — and `killTree` signals a whole process group. `reap` has always known
-  // that, but it only runs on a tick, and the monitor's Stop is reachable while the tick chain has not
-  // started (no state claim, a config that is not configured yet) or in the seconds before the first one.
-  if (!dirAlive(dir)) {
-    const state = stateOf(dir);
-    if (r.kind !== 'issue' || state.state !== 'waiting') return false;
-    if (isDry()) {
-      log(`dry-run: would end parked ${name}: ${reason}`);
-      return true;
-    }
-    // A pid file still here means `reap` has not booked this run yet — it stopped to ask, and is billed as
-    // such. Reap takes the file with the booking, so a run it already booked is not booked a second time.
-    if (fs.existsSync(path.join(dir, 'pid'))) {
-      bookRun(r, dir, 'waiting');
-      remove(path.join(dir, 'pid'));
-      forgetPause(dir);
-      forgetWaiting(dir);
-    }
-    await cleanup(issue);
-    write(path.join(dir, 'state.json'), JSON.stringify({ ...state, state: 'done', since: nowSec(), note: `parked run ended: ${reason}` }));
-    log(`${label(issue)} parked run ended: ${reason}`);
-    return true;
-  }
-  if (isDry()) {
-    log(`dry-run: would stop ${name}: ${reason}`);
-    return true;
-  }
-  // What the run was doing when it was killed is all the human will get: it never prints a final report.
-  if (r.kind === 'issue') recordExit(dir, `stopped by Sloth: ${reason}`);
-  // A killed run's hours are not billed, whoever killed it: the budget is Sloth's own failing, and a stop
-  // from the monitor is the human's call. Booked while `pid` and the pause files are still there.
-  bookRun(r, dir, reason === BUDGET_REASON ? 'budget' : 'stopped');
-  // A run paused for the machine's sake is stopped cold: it has to be woken to act on the signal.
-  resumeRun(dir);
-  // Detached, so the run leads its own group — and on Windows a tree `taskkill` walks (`kill.ts`): either
-  // way its subagents, servers and browser go with it.
-  await killTree(pid!);
-  remove(path.join(dir, 'pid'));
-  if (r.kind === 'qa' || r.kind === 'smoke') {
-    // Its app and worktree are its own; the card stays in QA and the head keeps its marker, like a stopped
-    // review — except a budget kill, where `reap` drops the marker so the sweep tests the card again.
-    // A killed run's database may hold a mutation it never finished: the stack warms the slot tainted,
-    // so the next test of the card reseeds instead of trusting it. A smoke test has no card and no
-    // marker: stopped, it is over, and the next scheduled one runs when it is due.
-    await cleanupRun(r, true);
-    log(`${r.kind === 'qa' ? `QA ${label(issue)}` : `smoke test ${r.target}`} stopped: ${reason}`);
-    return true;
-  }
-  if (r.kind !== 'issue') {
-    log(`review PR #${r.target} stopped: ${reason}`);
-    // The issue the PR is wired to, written beside the run by `launchApproved`; an older run has none.
-    const wired = issueOfRun(r, dir);
-    if (wired) await park(wired, `the review of PR #${r.target} was stopped: ${reason}.`);
-    else log(`review PR #${r.target}: no issue recorded beside the run — its card is left where it is`);
-    return true;
-  }
-  await cleanup(issue, true);
-  log(`${label(issue)} stopped: ${reason}`);
-  await park(issue, why, exitReport(dir));
-  return true;
-}
 
 /**
  * What a run that died before its own teardown leaves behind: its dev server, Redis and database, all
@@ -271,5 +164,59 @@ export async function reap(): Promise<void> {
       dropMarkers(r);
       log(`QA ${label({ repo: r.repo, number: target })} will be tested again`);
     }
+  }
+}
+
+/** How long a working run's card must have stood out of Sloth's hands before the run is ended. */
+export const GRACE = 120;
+
+/** Why this card is a person's now, or undefined when it is still Sloth's. */
+function whose(card: BoardItem): string | undefined {
+  if (skipped(card)) return `it is labelled "${SKIP_LABEL}"`;
+  if (card.status && !workedColumns().includes(card.status)) return `it is in ${card.status}, which is not one of Sloth's columns`;
+  return undefined;
+}
+
+/**
+ * A card a person took while Sloth's session on it was still there. Every launch asks whose the card is —
+ * the column, the `Sloth: skip` label — but nothing asked again once the run was going: a session that had
+ * stopped to ask kept its process, its worktree slot and its place in the monitor for `waitHours` after
+ * the answer had been given the short way, by dragging the card to Done. Two of those held two of three
+ * slots for an hour while the pickup column queued behind them, and the monitor showed Sloth working on
+ * cards that stood in Completed.
+ *
+ * So the board is asked every tick: a run whose card stands outside the columns Sloth works, or carries
+ * `Sloth: skip`, is ended without a word (`letGo`) — the card is where its owner put it. A run that is
+ * `waiting` goes at once and is booked as the question it asked; so does a parked one whose process is
+ * already gone, which would otherwise sit in the needs-help list for good. A run that is working gets
+ * `GRACE` first: a session may have moved the card itself on somebody's order ("@sloth move it to
+ * Planning") and be seconds from ending on its own terms. A card missing from the board, or with no
+ * status at all, says nothing about whose it is and ends nothing.
+ *
+ * The same pass lifts the `stopped` mark a monitor Stop leaves: it keeps trigger 2 off a card left in In
+ * Progress, and a card seen anywhere else has been moved on by a person — when it comes back to In
+ * Progress, from a failed review say, it is Sloth's to work again.
+ */
+export async function taken(board: BoardItem[]): Promise<void> {
+  const inProgress = cfg().statusField.columns.inProgress.name;
+  const cards = new Map(board.map((i) => [refKey(i), i]));
+  for (const r of runDirs()) {
+    if (r.kind !== 'issue') continue;
+    const card = cards.get(refKey({ repo: r.repo, number: r.target }));
+    if (!card) continue;
+    if (isStopped(r.dir) && card.status !== inProgress && !isDry()) remove(path.join(r.dir, 'stopped'));
+    const mark = path.join(r.dir, 'taken');
+    const waiting = stateOf(r.dir).state === 'waiting';
+    const why = dirAlive(r.dir) || waiting ? whose(card) : undefined;
+    if (!why) {
+      if (!isDry()) remove(mark);
+      continue;
+    }
+    const since = readNumber(mark);
+    if (!waiting && (!since || nowSec() - since < GRACE)) {
+      if (!since && !isDry()) write(mark, String(nowSec()));
+      continue;
+    }
+    if ((await letGo(r, `a person took the card — ${why}`, waiting ? 'waiting' : 'stopped')) && !isDry()) remove(mark);
   }
 }

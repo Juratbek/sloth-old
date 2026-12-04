@@ -10,7 +10,7 @@ import { unblock } from './runner/blocked';
 import { log } from './runner/log';
 import { openSweep } from './runner/qa';
 import { requestSmoke, smokeAlive } from './runner/smoke';
-import { stop as stopRun } from './runner/run-control';
+import { stopByHand } from './runner/run-control';
 import { handleSettings, isSettings } from './api-settings';
 import { stopGhLogin } from './gh-login';
 import { previewIndex, withTitle } from './preview-index';
@@ -121,14 +121,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<boolea
       await serial('stop preview', () => stopPreview({ repo: repoOf()!, number: Number(preview[1]) }, 'stopped from the monitor'));
       body = { ok: true };
     } else if (stopSession && req.method === 'POST') {
-      // Ends the run behind a transcript; an issue's card is parked so it is not relaunched. Behind the
-      // tick chain: a stop that lands mid-tick used to race that tick's `reap` over the same pid file —
-      // both killing, both cleaning up, and the parking comment written twice.
+      // Ends the run behind a transcript and nothing more: the card stays where the person who pressed Stop
+      // has it, with no comment (`stopByHand`). Behind the tick chain: a stop that lands mid-tick used to
+      // race that tick's `reap` over the same pid file — both killing, both cleaning up.
       const w = watcherOf(stopSession[1]);
       if (w) {
-        const stopped = await serial('stop session', () =>
-          stopRun({ kind: w.kind, target: w.target, repo: w.repo }, 'stopped from the monitor', 'the run for this issue was stopped from the monitor.'),
-        );
+        const stopped = await serial('stop session', () => stopByHand({ kind: w.kind, target: w.target, repo: w.repo }, 'stopped from the monitor'));
         broadcast();
         body = { ok: true, stopped };
       }

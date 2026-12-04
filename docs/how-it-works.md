@@ -158,9 +158,11 @@ Every comment Sloth writes starts with `**Sloth:**`.
 - **Sessions have a time budget** (60 minutes), measured from when Sloth started the run — a session
   reports the step it is on and moves that mark with every step, so it is not what the budget goes by.
   The time a session spends parked waiting for an answer does not count, and after the answer it has 30
-  minutes at least. A session that runs 5 minutes over is killed and its card goes to *Sloth needs help*. **Stop** in a running session's header does the same right away.
-  A review killed or stopped this way posted no verdict and its head will not be reviewed again, so the
+  minutes at least. A session that runs 5 minutes over is killed and its card goes to *Sloth needs help*.
+  A review killed this way posted no verdict and its head will not be reviewed again, so the
   issue behind the PR goes to *Sloth needs help* too instead of waiting in *Code Review* for ever.
+  **Stop** in a running session's header kills it right away and leaves the card where it is, with no
+  comment — and so does moving the card out of Sloth's columns, or labelling it `Sloth: skip`.
 - **At most 3 sessions work at once** (and 5 alive, counting the ones waiting for an answer), status
   replies among them. Extra work waits for the next tick — except a review of a card in *Code Review*,
   which starts anyway and takes a slot the builds then wait for; at most 3 of those start in one tick.
